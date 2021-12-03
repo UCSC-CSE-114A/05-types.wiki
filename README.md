@@ -427,7 +427,7 @@ Remember to *guarantee* this property whenever you construct your own polymorphi
 When you are done you should observe the following behavior:
 
 ```haskell
->>> instantiate 0 (Forall "a" (Forall "b" ("a" :=> "b")))
+>>> instantiate 0 (Forall "a" (Forall "b" (Mono ("a" :=> "b"))))
 (2,(a0) -> a1)
 ```
 

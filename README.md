@@ -262,7 +262,7 @@ In a nutshell, the inference algorithm works by:
 
 A *fresh type variable* is a type variable that is distinct from all type variables the algorithm has generated before.
 Our implementation will name the fresh type variables `a0, a1, ...`.
-In order to remember the index of the first unused fresh varaible,
+In order to remember the index of the first unused fresh variable,
 we introduce a new datatype:
 
 ```haskell

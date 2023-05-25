@@ -2,7 +2,9 @@
 
 ## Forming groups
 
-If you wish, this assignment may be completed by groups of two. If working in a group, only one partner should submit to Gradescope, and should choose the other partner as a "Team Member" on Gradescope when submitting.
+If you wish, this assignment may be completed by groups of two.
+
+To work around ongoing issues with groups in GitHub Classroom, this assignment is configured as an individual assignment rather than as a group assignment, so each person who accepts the assignment on GitHub Classroom will have an individual repository created for them. However, you can still work with a partner if you choose to. In that case, we suggest choosing one partner's repository in which to do all of the group's work, and then adding the other partner as a collaborator to that repository.
 
 ## Submission Instructions
 
@@ -16,15 +18,11 @@ The overall objective of this assignment is to
 better understand the notions of type checking, type inference, and polymorphism
 by implementing a type inference algorithm for Nano.
 
-The assignment is in the file:
+The assignment is in the file `/src/Language/Nano/TypeCheck.hs`.
 
-+ [TypeCheck.hs](/src/Language/Nano/TypeCheck.hs)
-
-and
-
-+ [tests/Test.hs](/tests/Test.hs) has some sample tests,
-  and testing code that you will use to check your
-  assignments before submitting.
+`/tests/Test.hs` has some sample tests,
+and testing code that you will use to check your
+assignment before submitting.
 
 You should only need to modify the parts of the files which say:
 
@@ -40,10 +38,10 @@ with suitable Haskell implementations.
 ## Assignment Testing and Evaluation
 
 
-Most of the points, will be awarded automatically, by
+Most of the points will be awarded automatically by
 **evaluating your functions against a given test suite**.
 
-[Tests.hs](/tests/Test.hs) contains a very small suite
+`/tests/Test.hs` contains a very small suite
 of tests which gives you a flavor of these tests.
 When you run
 
@@ -358,8 +356,8 @@ Let's first consider the fragment of the language without:
   * recursion
   * lists
 
-Implement the function `infer st gamma e` for this fragment.
-This function attempts to infer the type of `e` in type environment `gamma`
+Implement the function `infer` for this fragment.
+This function takes arguments `st`, `gamma`, and `e`.  It attempts to infer the type of `e` in type environment `gamma`
 given that the current state is `st`.
 If `e` imposes constraints on the types of its sub-expressions, 
 `infer` calls `unify` to enforce these constraints. 

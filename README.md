@@ -68,6 +68,24 @@ The [autograder client documentation](https://github.com/edulinq/autograder-py/b
 
 If you cannot get your implementation of a function to compile by the time you submit your solutions, leave the broken function defined as `error ...`, with your partial solution enclosed below as a comment. Since all of your solutions are are compiled together, a compile-time error with one solution would prevent **all** of them from being graded!
 
+## Solving the Problems
+
+In this assignment, you will edit the [src/Language/Nano/Eval.hs](../blob/main/src/Language/Nano/Eval.hs) file. This file contains a set of functions with bodies that simply throw an error (`error "TBD: "`); your mission is to complete those functions according to the problem descriptions below. You should only need to modify the parts of the files that say `error "TBD: ..."` with suitable Haskell implementations. However, you may define your own helper functions if it helps you; and if you're asked to fill in a function definition, such as:
+
+```haskell
+f xs = error "TBD: ..."
+```
+
+you are also allowed to split this definition into multiple equations, like so:
+
+```haskell
+f []     = ...
+f (x:xs) = ...
+```
+
+All the problems require relatively little code ranging from 2 to 10 lines. If any function requires more than that, you can be sure that you need to rethink your solution.
+
+
 ## Data Structures and Overview
 
 This assignment builds upon our previous implementation of Nano from HW4,

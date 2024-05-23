@@ -1,19 +1,5 @@
 # Assignment 5: Nano Types (240 points)
 
-## Forming groups
-
-If you wish, this assignment may be completed by groups of two.
-
-To work around ongoing issues with groups in GitHub Classroom, this assignment is configured as an individual assignment rather than as a group assignment, so each person who accepts the assignment on GitHub Classroom will have an individual repository created for them. However, you can still work with a partner if you choose to. In that case, we suggest choosing one partner's repository in which to do all of the group's work, and then adding the other partner as a collaborator to that repository.
-
-## Submission Instructions
-
-To submit your code, first commit and push your repository to GitHub. To see the output of the auto-grader tests, click 'Pull Requests' and select Feedback. You can see the output of the tests under the Checks tab.
-
-**When you have completed the assignment, submit your repo to Gradescope by choosing GitHub as the submission method and selecting your repository and the branch containing your completed assignment. Unless you created your own branches, the branch is called 'main'**. You can access Gradescope through the Canvas assignment page.
-
-## Overview
-
 The overall objective of this assignment is to
 better understand the notions of type checking, type inference, and polymorphism
 by implementing a type inference algorithm for Nano.
@@ -34,44 +20,51 @@ with suitable Haskell implementations.
 
 **Note:** Start early! Type inference has many subtle points that can take a while to get right.
 
+## Environment and Setup
 
-## Assignment Testing and Evaluation
+To complete this assignment, you will need the following tools installed. You can either install these on your own system, or use the [CSE 114A Dev Container](https://github.com/UCSC-CSE-114A/cs114a-devcontainer), which has everything you need preinstalled.
 
+* Haskell's [Stack](https://docs.haskellstack.org/en/stable/) toolchain
+    - The Stack website has specific instructions for each operating system (e.g. Windows, MacOS).
+* The UCSC [autograder](https://github.com/edulinq/autograder-py) command-line interface
+    - This can be installed using `python3 -m pip install autograder-py`.
+    - You will need to have Python installed on your system to use the autograder client.
 
-Most of the points will be awarded automatically by
-**evaluating your functions against a given test suite**.
+## Submission Instructions
 
-`/tests/Test.hs` contains a very small suite
-of tests which gives you a flavor of these tests.
-When you run
+**This assignment may be done either individually, or as a team of two.** When you accept the assignment on GitHub Classroom, you'll be asked to create a team or join an existing team.  If you want to work individually, just create a new team for yourself (and name your team however you like).  If you want to work together with another student, then decide which person will create the team, and then have the other person join the newly created team.  Both of you will need to accept the assignment on GitHub Classroom, but the first person will create the team and the second person will join the team.  The team will then work together in a single repository. **Do not join someone's team without getting their permission first!**
 
-```shell
-$ stack test
-```
+When you are ready to submit your solutions to the autograder, follow these instructions step-by-step:
 
-Your last lines should have
+1. You **must** create a file `INTEGRITY.md` at the top level of your assignment repository in which you give credit to all sources you used while working on the assignment. Thorough citation is the way to avoid running afoul of accusations of misconduct.
+    - So that you have an idea of the level of detail that is expected, there is an [example `INTEGRITY.md` file](https://ucsc-cse-114a.github.io/spring24/static_files/INTEGRITY.example.md) that you can reference.
+    - If you didn't reference any external sources, just say so in `INTEGRITY.md`.
+    - **If you work as a team, then your team's `INTEGRITY.md` file should include the names of both teammates, and should explain how you collaborated on all the assignment problems.**
+2. Commit your changes and push your Git repository. (You should be doing this regularly anyway!)
+3. Submit your solutions using the autograder client:
+    ```shell
+    python3 -m autograder.cli.submission.submit \
+        --user "YOUR UCSC EMAIL HERE" \
+        --pass "YOUR AUTOGRADER PASSWORD HERE" \
+        INTEGRITY.md \
+        src/Language/Nano/Eval.hs
+    ```
+    This command will submit your code for evaluation and print out the autograding results.
+    - **WARNING:** The "autograder password" is not the same as your UCSC Blue or Gold password! You should have received an email from the autograder system near the start of the academic term; that's the password you should be using.
 
-```
-All N tests passed (...)
-OVERALL SCORE = ... / ...
-```
+If you worked on a team, then **each teammate still needs to individually submit the assignment to the autograder** and will individually receive a grade.
 
-**or**
+**Important:** If you choose to work as a team of two, **both teammates will still be expected to understand and explain all of the team's submitted code during code walks**. So you need to **work on all the problems collaboratively (e.g., Alice and Bob pair program on all problems), rather than splitting it up** (e.g., Alice does problem 1 alone, Bob does problem 2 alone, ...). As a result, working on a team may actually be *harder* than working alone (e.g., if your teammate isn't great at communication and collaboration). We recommend working alone *unless* you have already identified a teammate who you know well and are confident that you can communicate and collaborate well with.
 
-```
-K out of N tests failed
-OVERALL SCORE = ... / ...
-```
+You can submit as many times as you like before the deadline, and only the last submission will be counted.
 
-**If your output does not have one of the above your code will receive a zero**
+The autograder client has several other commands that you might find useful.
+* To see the results of your last submission, use `python3 -m autograder.cli.submission.peek` with the same `--user` and `--pass` parameters as above.
+* To see the results of all of your previous submissions, use `python3 -m autograder.cli.submission.history` with the same `--user` and `--pass` parameters as above.
 
-If for some problem, you cannot get the code to compile,
-leave it as is with the `error ...` with your partial
-solution enclosed below as a comment.
+The [autograder client documentation](https://github.com/edulinq/autograder-py/blob/main/README.md#commands-for-students) has a fuller list of commands and their uses.
 
-The other lines will give you a readout for each test.
-You are encouraged to try to understand the testing code,
-but you will not be graded on this.
+If you cannot get your implementation of a function to compile by the time you submit your solutions, leave the broken function defined as `error ...`, with your partial solution enclosed below as a comment. Since all of your solutions are are compiled together, a compile-time error with one solution would prevent **all** of them from being graded!
 
 ## Data Structures and Overview
 

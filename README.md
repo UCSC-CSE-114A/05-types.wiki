@@ -1,24 +1,26 @@
-# Assignment 5: Nano Types (240 points)
+# Assignment 5: Type inference and constraint solving (240 points)
 
-The overall objective of this assignment is to
-better understand the notions of type checking, type inference, and polymorphism
-by implementing a type inference algorithm for Nano.
+In [Assignment 4](https://github.com/UCSC-CSE-114A/04-nano/wiki/README), you wrote a *runtime interpreter* for a small programming language called Nano that resembles a very small, very limited cousin of Haskell. This interpreter allows you to *execute* Nano programs and see what their results are. However, some Nano programs don't really make sense: for example, what should `"vaporeon" && True` mean? Should it even *have* a meaning? In fact, our Nano interpreter will probably throw an error for such a program. Wouldn't it be great if we could tell if a Nano program was going to fail before we ran it?
 
-The assignment is in the file `/src/Language/Nano/TypeCheck.hs`.
-
-`/tests/Test.hs` has some sample tests,
-and testing code that you will use to check your
-assignment before submitting.
-
-You should only need to modify the parts of the files which say:
+By now, you will have seen Haskell report *type errors* for this kind of situation. For instance, here's what Haskell tells us about `"vaporeon" && True`:
 
 ```haskell
-error "TBD: ..."
+ghci> :t "vaporeon" && True
+
+<interactive>:1:1: error:
+    • Couldn't match type ‘[Char]’ with ‘Bool’
+      Expected: Bool
+        Actual: String
+    • In the first argument of ‘(&&)’, namely ‘"vaporeon"’
+      In the expression: "vaporeon" && True
 ```
 
-with suitable Haskell implementations.
+Haskell knows that the `&&` operator expects two booleans (and returns another); but we've passed it a list, and lists aren't booleans! This is called type checking, and it's a form of *static analysis*: static, because it occurs before runtime, and analysis, because we are studying a program to obtain some information about it. Type checking can't catch *all* errors; but if your program type-checks, then you're *guaranteed* that it won't exhibit the kinds of errors that your *type system* is meant to catch.
+
+In this assignment, you will implement a type checker for Nano, just like the `:t` command in GHCi. If a program fails to type-check, you will be able to identify the types that failed to "match", as Haskell put it above; and if a program *does* type-check, you will be able to say what its type actually is. As a bonus, your checker will support *type polymorphism*, so that generic functions like `id` and `map` can be defined without having to write down specialized copies for every type of data you want to invoke them on.
 
 **Note:** Start early! Type inference has many subtle points that can take a while to get right.
+
 
 ## Environment and Setup
 

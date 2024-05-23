@@ -144,19 +144,19 @@ type TypeEnv = [(TVar, Type)]
 For instance, the type environment `[("a", TList (TVar "b")), ("b", TInt)]` says that `a = [b]` and `b = Int`. If we happen to have a program whose type is `a`, then we can apply the typing environment in sequence to discover that, in fact, its type is specifically `[Int]`. Since we'll be replacing variables with types a lot, substitution will be an important building block for this part. In fact, that's just about where we'll begin!
 
 
-### Problem (a): Identifying free type variables
+### Problem (a): Finding free type variables
 
-In order to *substitute* for type variables, we'll need to be able to *find* those type variables. As a warm-up, implement the function `freeTVars :: Type -> [String]`, which produces a list of all type variables in the given type, once for each time a variable is referenced.
+In order to *substitute* for type variables, we'll need to be able to *find* those type variables. As a warm-up, implement the function `isFreeIn :: String -> Type -> Bool`, which returns `True` if a given type variable appears free in the given type.
 
 ```haskell
-ghci> freeTVars TInt
-[]
+ghci> "a" `isFreeIn` TInt
+False
 
-ghci> freeTVars (TList [TVar "a"] :=> TVar "b")
-["a", "b"]
+ghci> "b" `isFreeIn TList (TVar "a") :=> TVar "b"
+True
 
-ghci> freeTVars (TVar "a" :=> TVar "a")
-["a", "a"]
+ghci> "c" `isFreeIn TList (TVar "a") :=> TVar "b"
+False
 ```
 
 

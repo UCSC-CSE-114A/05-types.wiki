@@ -196,7 +196,7 @@ ghci> substituteAll [] (TVar "a" => TInt)
 ```
 
 
-### Problem(d): Unification
+### Problem (d): Unification
 
 It's time to solve some typing constraints! For us, a type equation like `a = [b]` will be written as `TVar "a" :~ TList [T]`, where the `:~` means "should match". We model constraints with the following Haskell type:
 

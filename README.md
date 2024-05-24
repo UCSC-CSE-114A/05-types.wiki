@@ -166,6 +166,8 @@ False
 
 ### Problem (b): Performing one substitution
 
+*Substitution* is the operation of replacing all occurrences of some variable with its definition. For instance, if we have a type `TList (TVar "x") :=> TVar "x"`, and we know that the type variable `x` is defined as `TInt`, then substituting for that definition gives `TList TInt :=> TInt`.
+
 It turns out that we'll have cause to substitute into more than just types: we'll also want to substitute within type constraints, and lists of constraints besides. It will be convenient to have just one function, `substitute`, to invoke in all cases, so we've defined a typeclass for things-that-can-be-substituted-within:
 
 ```haskell

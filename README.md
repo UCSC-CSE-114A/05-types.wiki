@@ -125,11 +125,11 @@ In this part, we will implement [a classic algorithm](https://en.wikipedia.org/w
 The types of Nano are modeled as values of the `Type` type in Haskell:
 ```haskell
 data Type
-  = TInt             -- Int
-  | TBool            -- Bool
-  | Type :=> Type    -- function type: T1 -> T2
-  | TList TyVar      -- list type: [T]
-  | TVar String      -- type variable: a, b, c
+  = TInt           -- Int
+  | TBool          -- Bool
+  | Type :=> Type  -- function type: T1 -> T2
+  | TList Type     -- list type: [T]
+  | TVar TyVar     -- type variable: a, b, c
 
 type TyVar = String
 ```

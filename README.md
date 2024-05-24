@@ -206,7 +206,7 @@ data Constraint = Type :~ Type
 For example, a constraint `(TVar "a" :=> TInt) :~ (TBool :=> TVar "b")` says that the function type `(a) -> Int` ought to be the same type as `(Bool) -> b`. More generally, the only way two function types can be the same is if their input types are the same and if their output types are the same. The same goes for lists: two list types (`[A]`, `[B]`) are the same if and only if their element types (`A`, `B`) are the same. So, if we see constraints between similar types like these, we can simplify those constraints:
 
 * `x1 :=> y1` is the same as `x2 :=> y2` if `x1` is the same as `x2` and `y1` is the same as `y2`.
-* `TList x` is the same as `TList x` if `x` is the same as `y`.
+* `TList x` is the same as `TList y` if `x` is the same as `y`.
 * `TInt` is the same as `TInt`, no matter what.
 * `TBool` is the same as `TBool`, no matter what.
 * `TVar x` is the same as `TVar y` if the variable names `x` and `y` are equal.

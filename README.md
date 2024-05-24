@@ -122,23 +122,25 @@ You may also find it useful to use the Haskell interpreter, GHCi, to test your c
 
 In this part, we will implement [a classic algorithm](https://en.wikipedia.org/wiki/Unification_(computer_science)#Unification_algorithms) for solving systems of equality constraints. Later, in Part 2, we use this algorithm to solve for the type of a Nano expression. Your Haskell implementation will have one or more clauses for each rule in the Wikipedia article, so you should reference the linked section carefully!
 
-The types of Nano are modeled as values of the following Haskell type:
+The types of Nano are modeled as values of the `Type` type in Haskell:
 ```haskell
 data Type
   = TInt             -- Int
   | TBool            -- Bool
   | Type :=> Type    -- function type: T1 -> T2
-  | TList Type       -- list type: [T]
+  | TList TyVar      -- list type: [T]
   | TVar String      -- type variable: a, b, c
+
+type TyVar = String
 ```
 For example, the type we would call `[Int]` would be represented within Haskell as the *value* `TList TInt`. (A *value*, because the Haskell algorithm we're developing needs to *operate on* descriptions of Nano types!)
 
-While most of these Nano types correspond to concrete Haskell types, the `TVar` type is different: as a variable, it represents an *unknown* type. These are essential to solving equality constraints: if we know that `a = Int` then we can substitute `Int` everywhere we find `a`! The entire purpose of the unification algorithm we'll be building is to eliminate as many variables as we can, by finding as many `a = T` constraints as we can.
+While most of these Nano types correspond to concrete Haskell types, the `TVar` type is different: as a variable, it represents an *unknown* type. These are essential to solving equality constraints: if we discover that `a = Int` -- that `a` is *defined* to be `Int` -- then we can substitute `Int` everywhere we find `a`! The entire purpose of the unification algorithm we'll be building is to eliminate as many variables as we can, by finding as many definitions `a = T` as we can.
 
-When we find such a constraint, we'll want to keep track of it in a *typing environment*. Just like the runtime environments we worked with in Assignment 4, a typing environment keeps track of which types each type variable is *bound* to. If a variable isn't in the type environment, it's *unbound* -- we still don't know what it has to be. Type environments are modeled by the following Haskell type:
+When we find such a definition, we'll want to keep track of it. Just like how the environments we worked with in Assignments 3 and 4 kept track of the value each variable was bound to, a *type definition* environment keeps track of what type each type variable is defined as. If a type variable isn't in the type environment, it's *undefined* -- we still don't know what it has to be. Type definition environments are modeled by the following Haskell type:
 
 ```haskell
-type TypeEnv = [(TVar, Type)]
+type TypeDefs = [(TyVar, Type)]
 ```
 
 For instance, the type environment `[("a", TList (TVar "b")), ("b", TInt)]` says that `a = [b]` and `b = Int`. If we happen to have a program whose type is `a`, then we can apply the typing environment in sequence to discover that, in fact, its type is specifically `[Int]`. Since we'll be replacing variables with types a lot, substitution will be an important building block for this part. In fact, that's just about where we'll begin!
@@ -146,7 +148,7 @@ For instance, the type environment `[("a", TList (TVar "b")), ("b", TInt)]` says
 
 ### Problem (a): Finding type variables
 
-In order to *substitute* for type variables, we'll need to be able to *find* those type variables. As a warm-up, implement the function `occursIn :: String -> Type -> Bool`, which returns `True` if a given type variable is used in the given type.
+In order to *substitute* for type variables, we'll need to be able to *find* those type variables. As a warm-up, implement the function `occursIn :: TyVar -> Type -> Bool`, which returns `True` if a given type variable is used in the given type.
 
 This function is convenient to use as [an infix operator](https://wiki.haskell.org/Infix_operator), as in the examples below; this reads more like English ("does this variable occur in this type?"). If we used it as a regular function (as in `occursIn "a" TInt`, it doesn't read quite as directly. Nonetheless, both forms behave the same -- infix functions are just syntax sugar that sometimes make code more pleasant to read.
 
@@ -162,16 +164,16 @@ False
 ```
 
 
-### Problem (b): Applying one substitution
+### Problem (b): Performing one substitution
 
 It turns out that we'll have cause to substitute into more than just types: we'll also want to substitute within type constraints, and lists of constraints besides. It will be convenient to have just one function, `substitute`, to invoke in all cases, so we've defined a typeclass for things-that-can-be-substituted-within:
 
 ```haskell
 class Substitutable a where
-  substitute :: (String, Type) -> a -> a
+  substitute :: (TyVar, Type) -> a -> a
 ```
 
-Implement this class for `Type`. Your `substitute` implementation will have type `(String, Type) -> Type -> Type`.
+Implement this class for `Type`. Your `substitute` implementation will have type `(TyVar, Type) -> Type -> Type`.
 
 ```haskell
 ghci> substitute ("a", TVar "b") (TVar "a" => TVar "a")
@@ -185,32 +187,54 @@ b
 ```
 
 
-### Problem (c): Applying many substitutions
+### Problem (c): Performing many substitutions
 
-As noted earlier, we'll want to be able to apply *many* substitutions in sequence. Implement a function `substituteAll :: (Substitutable a) => TypeEnv -> a -> a` that applies a typing environment from left to right.
+As noted earlier, we'll want to be able to perform *many* substitutions in sequence. Implement a function `substituteAll :: (Substitutable a) => TypeDefs -> a -> a` that applies a sequence of type definitions from left to right.
 
 ```haskell
-ghci> substituteAll [("a", TList (TVar "b")), ("b", TInt)] (TList (TVar "a" :=> TVar b))
+ghci> substituteAll [("a", TList (TVar "b")), ("b", TInt)] (TList (TVar "a" :=> TVar "b"))
 [([Int]) -> Int]
 
-ghci> substituteAll [] (TVar "a" => TInt)
+ghci> substituteAll [] (TVar "a" :=> TInt)
 (a) -> Int
+
 ```
 
 
 ### Problem (d): Unification
 
-It's time to solve some typing constraints! For us, a type equation like `a = [b]` will be written as `TVar "a" :~ TList [T]`, where the `:~` means "should match". We model constraints with the following Haskell type:
+It's time to solve some typing constraints! For us, a type equation like `T1 = T2` will be written as `T1 :~ T2`, where the `:~` means "should be the same as". We model constraints with the following Haskell type:
 
 ```haskell
 data Constraint = Type :~ Type
 ```
 
-The `solve` function will take a system of constraints and either yield an error (if the system of constraints contains a contradiction, like `TInt :~ TBool`) or a `TypeEnv` with all of the variables it was able to solve for. Its type, therefore, is `[Constraint] -> Either Error TypeEnv`. We've implemented `solve` in terms of a helper function `unify`, which takes as an additional argument the `TypeEnv` of variables solved so far. It's your job to implement `unify`.
+For example, a constraint `(TVar "a" :=> TInt) :~ (TBool :=> TVar "b")` says that the function type `(a) -> Int` ought to be the same type as `(Bool) -> b`. More generally, the only way two function types can be the same is if their input types are the same and if their output types are the same. The same goes for lists: two list types (`[A]`, `[B]`) are the same if and only if their element types (`A`, `B`) are the same. So, if we see constraints between similar types like these, we can simplify those constraints:
 
-**Your solution should be tail-recursive!** There are many ways to implement unification; the one you should aim for is the one described [in this article](https://en.wikipedia.org/wiki/Unification_(computer_science)#Unification_algorithms), attributed to Martelli and Montanari. Every step of of `unify` should either simplify a constraint (e.g. the complex constraint `a :=> b :~ c :=> d` should break down into simpler constraints `a :~ c` and `b :~ d`), identify a variable definition, or fail out. In the failure case, use the function `unifyFail` to make sure the right error message is generated.
+* `x1 :=> y1` is the same as `x2 :=> y2` if `x1` is the same as `x2` and `y1` is the same as `y2`.
+* `TList x` is the same as `TList x` if `x` is the same as `y`.
+* `TInt` is the same as `TInt`, no matter what.
+* `TBool` is the same as `TBool`, no matter what.
+* `TVar x` is the same as `TVar y` if the variable names `x` and `y` are equal.
 
-There's no good way to break this implementation into separate subproblems -- you're going to have to spend some time on this one!
+On the other hand, if a constraint says that a variable should be the same as some *other* type, then this constraint is a *type definition*, and we should add that definition in our type definitions environment. Not only that, but any other constraint involving this variable can be simplified: we can substitute that variable by its definition, completely eliminating this variable from any other constraints.
+
+There's one catch: a constraint like `TVar "x" :~ (TInt :=> TVar "x")` says that type `x` is defined in terms of *itself*. It's a function that takes an integer and returns a function that takes an integer and returns a function that takes an integer (...), and on and on. Such types are nonsense, so we say that this constraint is a contradiction; we can't make these types be the same!
+
+If we want to solve a list of constraints and find the type definitions that make them true, we need to account for the possibility of error. We will *either* return a type definitions environment, if we succeed, *or* return an error message. In Haskell, we can model this kind of either-or type as an [`Either`](https://hackage.haskell.org/package/base-4.20.0.0/docs/Prelude.html#t:Either):
+
+```haskell
+data Either a b
+  = Left a
+  | Right b
+```
+
+`Either` looks a lot like `Maybe`: if you squint, `Right` looks a lot like `Just`. The difference is that `Either`'s version of `Nothing`, called `Left`, also carries a value. By using either, we can give our constraint solving function, `solve`, an appropriate type: `solve :: [Constraint] -> Either Error TypeDefs` will take a list of constraints and either yield an `Error` (if the list of constraints includes a contradiction, like `TInt :~ TBool`) or a `TypeDefs` with definitions for all of the type variables it was able to solve for.
+
+We've implemented `solve` in terms of a **tail-recursive** helper function `unify`, which takes as an additional argument the `TypeDefs` of variables solved so far. It's your job to implement `unify`. Following what we described above, every step of `unify` should either break a constraint into simpler constraints, identify a variable definition, succeed by running out of constraints to solve, or fail due to a contradictory constraint. In the failure case, you should the function `unifyFail` to make sure the right error message is generated.
+
+You should add a separate clause for every non-failure case. You can have a final catch-all clause that fails if you couldn't find a way to simplify or solve a constraint. You should expect to have about nine clauses; and every clause should take *at most* three lines to implement. If any clause is getting too complicated, take a step back and reconsider your approach!
+
 
 ## Part 2: Type inference and constraint generation (`TypeCheck.hs`)
 

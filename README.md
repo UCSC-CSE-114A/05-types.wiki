@@ -144,9 +144,9 @@ type TypeEnv = [(TVar, Type)]
 For instance, the type environment `[("a", TList (TVar "b")), ("b", TInt)]` says that `a = [b]` and `b = Int`. If we happen to have a program whose type is `a`, then we can apply the typing environment in sequence to discover that, in fact, its type is specifically `[Int]`. Since we'll be replacing variables with types a lot, substitution will be an important building block for this part. In fact, that's just about where we'll begin!
 
 
-### Problem (a): Finding free type variables
+### Problem (a): Finding type variables
 
-In order to *substitute* for type variables, we'll need to be able to *find* those type variables. As a warm-up, implement the function `occursIn :: String -> Type -> Bool`, which returns `True` if a given type variable appears free in the given type.
+In order to *substitute* for type variables, we'll need to be able to *find* those type variables. As a warm-up, implement the function `occursIn :: String -> Type -> Bool`, which returns `True` if a given type variable is used in the given type.
 
 This function is convenient to use as [an infix operator](https://wiki.haskell.org/Infix_operator), as in the examples below; this reads more like English ("does this variable occur in this type?"). If we used it as a regular function (as in `occursIn "a" TInt`, it doesn't read quite as directly. Nonetheless, both forms behave the same -- infix functions are just syntax sugar that sometimes make code more pleasant to read.
 

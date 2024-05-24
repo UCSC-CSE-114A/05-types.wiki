@@ -168,14 +168,7 @@ False
 
 *Substitution* is the operation of replacing all occurrences of some variable with its definition. For instance, if we have a type `TList (TVar "x") :=> TVar "x"`, and we know that the type variable `x` is defined as `TInt`, then substituting for that definition gives `TList TInt :=> TInt`.
 
-It turns out that we'll have cause to substitute into more than just types: we'll also want to substitute within type constraints, and lists of constraints besides. It will be convenient to have just one function, `substitute`, to invoke in all cases, so we've defined a typeclass for things-that-can-be-substituted-within:
-
-```haskell
-class Substitutable a where
-  substitute :: (TyVar, Type) -> a -> a
-```
-
-Implement this class for `Type`. Your `substitute` implementation will have type `(TyVar, Type) -> Type -> Type`.
+Implement a function `substituteOne :: (TyVar, Type) -> Type -> Type`.
 
 ```haskell
 ghci> substitute ("a", TVar "b") (TVar "a" => TVar "a")
@@ -191,7 +184,7 @@ b
 
 ### Problem (c): Performing many substitutions
 
-As noted earlier, we'll want to be able to perform *many* substitutions in sequence. Implement a function `substituteAll :: (Substitutable a) => TypeDefs -> a -> a` that applies a sequence of type definitions from left to right.
+As noted earlier, we'll want to be able to perform *many* substitutions in sequence. Implement a function `substituteAll :: TypeDefs -> Type -> Type` that applies a sequence of type definitions from left to right.
 
 ```haskell
 ghci> substituteAll [("a", TList (TVar "b")), ("b", TInt)] (TList (TVar "a" :=> TVar "b"))
@@ -199,7 +192,6 @@ ghci> substituteAll [("a", TList (TVar "b")), ("b", TInt)] (TList (TVar "a" :=> 
 
 ghci> substituteAll [] (TVar "a" :=> TInt)
 (a) -> Int
-
 ```
 
 
@@ -233,9 +225,9 @@ data Either a b
 
 `Either` looks a lot like `Maybe`: if you squint, `Right` looks a lot like `Just`. The difference is that `Either`'s version of `Nothing`, called `Left`, also carries a value. By using either, we can give our constraint solving function, `solve`, an appropriate type: `solve :: [Constraint] -> Either Error TypeDefs` will take a list of constraints and either yield an `Error` (if the list of constraints includes a contradiction, like `TInt :~ TBool`) or a `TypeDefs` with definitions for all of the type variables it was able to solve for.
 
-We've implemented `solve` in terms of a **tail-recursive** helper function `unify`, which takes as an additional argument the `TypeDefs` of variables solved so far. It's your job to implement `unify`. Following what we described above, every step of `unify` should either break a constraint into simpler constraints, identify a variable definition, succeed by running out of constraints to solve, or fail due to a contradictory constraint. In the failure case, you should the function `unifyFail` to make sure the right error message is generated.
+We've implemented `solve` in terms of a **tail-recursive** helper function `unify`, which takes as an additional argument the `TypeDefs` of variables solved so far. It's your job to implement `unify`. Following what we described above, every step of `unify` should either break a constraint into simpler constraints, identify a variable definition, succeed by running out of constraints to solve, or fail due to a contradictory constraint. In the failure case, you should the helper function `unifyFail` to make sure the right error message is generated. We've also provided a helper function `substitute` that you can use to eliminate a variable from the rest of the constraints.
 
-You should add a separate clause for every non-failure case. You can have a final catch-all clause that fails if you couldn't find a way to simplify or solve a constraint. You should expect to have about nine clauses; and every clause should take *at most* three lines to implement. If any clause is getting too complicated, take a step back and reconsider your approach!
+You should add a separate clause for every non-failure case, plus a final catch-all clause that fails if you couldn't find a way to simplify or solve a constraint. You should expect to have about nine clauses; and every clause should take *at most* three lines to implement. If any clause is getting too complicated, take a step back and reconsider your approach!
 
 
 ## Part 2: Type inference and constraint generation (`TypeCheck.hs`)

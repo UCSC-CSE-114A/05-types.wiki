@@ -211,7 +211,7 @@ For example, a constraint `(TVar "a" :=> TInt) :~ (TBool :=> TVar "b")` says tha
 * `TBool` is the same as `TBool`, no matter what.
 * `TVar x` is the same as `TVar y` if the variable names `x` and `y` are equal.
 
-On the other hand, if a constraint says that a variable should be the same as some *other* type, then this constraint is a *type definition*, and we should add that definition in our type definitions environment. Not only that, but any other constraint involving this variable can be simplified: we can substitute that variable by its definition, completely eliminating this variable from any other constraints.
+On the other hand, if a constraint says that a variable should be the same as some *other* type, then this constraint is a *type definition*, and we should add that definition to our type definitions environment. Not only that, but any other constraint involving this variable can be simplified: we can substitute that variable by its definition, completely eliminating this variable from any other constraints.
 
 There's one catch: a constraint like `TVar "x" :~ (TInt :=> TVar "x")` says that type `x` is defined in terms of *itself*. It's a function that takes an integer and returns a function that takes an integer and returns a function that takes an integer (...), and on and on. Such types are nonsense, so we say that this constraint is a contradiction; we can't make these types be the same!
 
@@ -227,8 +227,21 @@ data Either a b
 
 We've implemented `solve` in terms of a **tail-recursive** helper function `unify`, which takes as an additional argument the `TypeDefs` of variables solved so far. It's your job to implement `unify`. Following what we described above, every step of `unify` should either break a constraint into simpler constraints, identify a variable definition, succeed by running out of constraints to solve, or fail due to a contradictory constraint. In the failure case, you should the helper function `unifyFail` to make sure the right error message is generated. We've also provided a helper function `substitute` that you can use to eliminate a variable from the rest of the constraints.
 
-You should add a separate clause for every non-failure case, plus a final catch-all clause that fails if you couldn't find a way to simplify or solve a constraint. You should expect to have about nine clauses; and every clause should take *at most* three lines to implement. If any clause is getting too complicated, take a step back and reconsider your approach!
+You should add a separate clause for every non-failure case, plus  a final catch-all clause that fails if you couldn't find a way to simplify or solve a constraint. You should expect to have about nine clauses; and every clause should take *at most* three lines to implement. If any clause is getting too complicated, take a step back and reconsider your approach!
 
+```haskell
+ghci> solve [TVar "a" :~ TInt, (TVar "a" :=> TBool) :~ TVar "b"]
+Right [("a",Int),("b",(Int) -> Bool)]
+
+ghci> solve [(TVar "a" :=> TBool) :~ TVar "b", TVar "a" :~ TInt]
+Right [("b",(a) -> Bool),("a",Int)]
+
+ghci> solve [TVar "a" :~ TList (TVar "b"), TVar "b" :~ (TInt :=> TVar "a")]
+Left (Error {errMsg = "cannot unify `b` and `(Int) -> [b]`"})
+
+ghci> solve [(TVar "a" :=> TBool) :~ (TInt :=> TVar "a")]
+Left (Error {errMsg = "cannot unify `Bool` and `Int`"})
+```
 
 ## Part 2: Type inference and constraint generation (`TypeCheck.hs`)
 

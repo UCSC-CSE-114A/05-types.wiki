@@ -148,7 +148,7 @@ For instance, the type environment `[("a", TList (TVar "b")), ("b", TInt)]` says
 
 In order to *substitute* for type variables, we'll need to be able to *find* those type variables. As a warm-up, implement the function `occursIn :: String -> Type -> Bool`, which returns `True` if a given type variable appears free in the given type.
 
-This function is convenient to use as an infix operator, as in the examples below; this reads more like English ("does this variable occur in this type?"). If we used it as a regular function (as in `occursIn "a" TInt`, it doesn't read quite as directly. Nonetheless, both forms behave the same -- infix functions are just syntax sugar that sometimes make code more pleasant to read.
+This function is convenient to use as [an infix operator](https://wiki.haskell.org/Infix_operator), as in the examples below; this reads more like English ("does this variable occur in this type?"). If we used it as a regular function (as in `occursIn "a" TInt`, it doesn't read quite as directly. Nonetheless, both forms behave the same -- infix functions are just syntax sugar that sometimes make code more pleasant to read.
 
 ```haskell
 ghci> "a" `occursIn` TInt

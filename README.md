@@ -185,7 +185,7 @@ b
 
 ### Problem (c): Applying many substitutions
 
-As noted earlier, we'll want to be able to apply *many* substitutions in sequence. Implement a function `substituteAll :: (Substitutable a) => TypeEnv -> a -> a` that applies a typing environment from left to right. You may wish to use `foldl` for a slick one-liner.
+As noted earlier, we'll want to be able to apply *many* substitutions in sequence. Implement a function `substituteAll :: (Substitutable a) => TypeEnv -> a -> a` that applies a typing environment from left to right.
 
 ```haskell
 ghci> substituteAll [("a", TList (TVar "b")), ("b", TInt)] (TList (TVar "a" :=> TVar b))

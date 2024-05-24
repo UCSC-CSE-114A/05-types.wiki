@@ -131,7 +131,7 @@ data Type
   | TList Type       -- list type: [T]
   | TVar String      -- type variable: a, b, c
 ```
-For example, the type we would call `[Int]` would be represented within Haskell as the *value* `TList Tint`. (A *value*, because the Haskell algorithm we're developing needs to *operate on* descriptions of Nano types!)
+For example, the type we would call `[Int]` would be represented within Haskell as the *value* `TList TInt`. (A *value*, because the Haskell algorithm we're developing needs to *operate on* descriptions of Nano types!)
 
 While most of these Nano types correspond to concrete Haskell types, the `TVar` type is different: as a variable, it represents an *unknown* type. These are essential to solving equality constraints: if we know that `a = Int` then we can substitute `Int` everywhere we find `a`! The entire purpose of the unification algorithm we'll be building is to eliminate as many variables as we can, by finding as many `a = T` constraints as we can.
 
@@ -152,10 +152,10 @@ In order to *substitute* for type variables, we'll need to be able to *find* tho
 ghci> "a" `isFreeIn` TInt
 False
 
-ghci> "b" `isFreeIn TList (TVar "a") :=> TVar "b"
+ghci> "b" `isFreeIn` TList (TVar "a") :=> TVar "b"
 True
 
-ghci> "c" `isFreeIn TList (TVar "a") :=> TVar "b"
+ghci> "c" `isFreeIn` TList (TVar "a") :=> TVar "b"
 False
 ```
 

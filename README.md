@@ -244,15 +244,225 @@ Left (Error {errMsg = "cannot unify `Bool` and `Int`"})
 
 ## Part 2: Type inference and constraint generation (`TypeCheck.hs`)
 
-
 In this part, we will implement a *type inference* algorithm for Nano programs. Type inference allows us to take any program and figure out what its type should be -- or yield an error if the program tries to do something that doesn't make sense, like add a boolean to an integer. We will be mostly following another [classic algorithm](https://en.wikipedia.org/wiki/Hindley%E2%80%93Milner_type_system#Typing_rules), though with a few small differences.
-
 
 <details><summary>Aside: What small differences?</summary>
   This part *mostly* following the "Declarative Rule System" in [this Wikipedia article](https://en.wikipedia.org/wiki/Hindley%E2%80%93Milner_type_system#Typing_rules). The main difference is how we're handling type polymorphism, which is what allows us to use a single function (like `id = \x -> x` with completely different types of argument (like in `(2 == id 3) && id False`). Instead of having special rules for "generalizing" the type of a definition and then "instantiating" it wherever it is used, we will just store the definition itself in our type-checking environment, then inline that definition wherever it is used.
 </details>
 
+As a worked example, let's figure out the type of the program `\f -> [f True, "venusaur"]`. It probably isn't immediately obvious what the type of this function should be, so let's look at each piece of syntax individually.
 
-### Problem 2(a):
+* The outermost syntax of this program is a lambda, `\f -> ???`. We know that the type `t` of any lambda expression will be a function type `a -> b`, but we don't know what `a` or `b` are yet. However, we *do* know that the argument of the lambda, bound to the variable `f`, must have type `a`; and the body of the lambda, which we've hidden under `???`, must have type `b`.
+    * The body of the lambda is a list `[???, ???]`. We know that the type `b` of any literal list will be `[c]`, but we don't know what `c` is. However, we *do* know that each of the elements of the lambda, which we've hidden under `???`, must have type `c`.
+        * The first element of the list is a function application, `??? ???`. We don't know anything about what type `c` of data will be returned. However, we *do* know that the function being applied must have type `d -> c`, and the argument it is being applied to must have type `d`.
+            * The function being applied is just a variable `f`. But we *do* know something about the type `d -> c` of `f`: it's `a`!
+            * The argument being applied to is just a boolean `True`. Of course, we know what type `d` a boolean has: it's `Bool`!
+        * The second element of the list is just a string `"venusaur"`. Of course, we know what type `c` the type of a string: it's `String`!
 
-(remainder to-do)
+Putting all of this together, here's what we've discovered:
+
+* `t` should be the same as `a -> b`.
+* `b` should be the same as `[c]`.
+* `d -> c` should be the same as `a`.
+* `d` should be the same as `Bool`.
+* `c` should be the same as `String`.
+
+This is "just" a list of type constraints, which we've built a solver for in Part 1! If we run `solve` on this list of constraints, we will find that in the end, `t` must have type `(Bool -> String) -> [String]`.
+
+Let's look back at what we did to conjure this list of constraints.
+
+* We recursed over the structure of the Nano expression, and looked at each individual piece of syntax to figure out what its type and the types of its children must be. When you're working with trees, you can usually expect to be doing some kind of recursion!
+* In each recursive call, we passed along the parent expression's expectation of what the child expression's type must be. For instance, in the step for function application, we knew that the left-hand side must be a function `d -> c`; in the step for variables, we took that type `d -> c` and realized that it must be the same as the type for the variable `f`, namely `a`.
+* We constantly had to come up with new names for types that we didn't know yet. We started off saying that `t` was the type of our program, but immediately had to come up with new types `a` and `b` . Overall, we had to come up with four *fresh* type variables: `a`, `b`, `c`, and `d`.
+
+A "fresh type variable" is a type variable that hasn't been used yet. If we accidentally used the same type variable in too many places -- for instance, if we had used `c` instead of `d` -- then we might not be able to find a solution. (In the example above, we would have ended up asking that `Bool` and `String` are the same type -- which they very much are not!) In order to deal with freshness, we need two things: (1) a way to acquire guaranteed-fresh type variables, and (2) a way to prevent ourselves from accidentally acquiring the same fresh type variable twice.
+
+The first three problems in this part will implement the infrastructure for managing fresh type variables. The remaining problems will then implement our constraint generation algorithm on top of that infrastructure. Make sure each problem is solved before moving on to the next one!
+
+
+### Problem 2(a): Producing constraints
+
+Our algorithm needs a way to get fresh type variables. We'll use the following data type, which is a lot like Haskell's lists except that there is no "empty" case -- you can never run out of fresh type variables! We call this kind of infinite list a "stream".
+
+```haskell
+data FreshNames = Next Type FreshNames
+```
+
+Whenever we pull fresh names off of such a stream, we need to make sure we use only the *rest* of the stream in the rest of our algorithm. (If we used the first element of the stream, then passed the whole stream onwards, the next time we need a fresh name we would find one we've already used!) So, not only do we need to take a stream of fresh names as an argument, we'll also need to return one. We'll model algorithms that make use of fresh names using the following type:
+
+```haskell
+type Fresh a = FreshNames -> (a, FreshNames)
+```
+
+For instance, if we have a function `f :: Fresh [Constraint]`, then `f` is an algorithm that takes a source of fresh names, and returns a list of constraints together with any remaining, unused fresh names.
+
+As a warm-up, implement the function `(~) :: Type -> Type -> Fresh [Constraint]`. This function will not use any fresh names; it will only yield a list with a single constraint between the two given types. You might find it helpful to unpack the definition of `Fresh [Constraint]` here:
+
+```haskell
+(~) :: Type -> Type -> FreshNames -> ([Constraint], FreshNames)
+(a ~ b) freshes = error "TBD: (~)"
+```
+
+Your implementation should be one line. In the examples and tests, we use a helper function `runFresh` to provide the initial stream of names. You shouldn't use this in any of your solutions, but you may find it useful for testing your code.
+
+```haskell
+ghci> runFresh (TInt ~ TVar "a")
+[Int :~ a]
+
+ghci> runFresh (TBool ~ TInt)
+[Bool :~ Int]
+```
+
+
+### Problem 2(b): Acquiring fresh type variables
+
+Next, we will implement a function `exists :: (Type -> Fresh [Constraint]) -> Fresh [Constraint]`. This function lets us get a fresh type variable as a lambda argument, without having to manage the source of fresh names ourselves. The argument to `exists` is a function that takes just one fresh type variable explicitly.
+
+The examples below show how `exists` can be used together with `~` to build more interesting constraints. For instance, the second example says "there should be *some* types `a` and `b` such that `a :=> TInt` is the same as `TInt :=> b`".
+
+```haskell
+ghci> runFresh (exists (\a -> a ~ TInt))
+[a0 :~ Int]
+
+ghci> runFresh (exists (\a -> exists (\b -> (a :=> TInt) ~ (TInt :=> b))))
+[(a0) -> Int :~ (Int) -> a1]
+```
+
+Your implementation should be one line. Remember that you can pattern-match on `freshes`, since it is a `data`-type with a constructor `Next`. You might find it helpful to unpack the definition of `Fresh [Constraint]` here:
+
+```haskell
+exists :: (Type -> FreshNames -> ([Constraint, FreshNames])) -> FreshNames -> ([Constraint], FreshNames)
+exists f freshes = error "TBD: exists"
+```
+
+
+### Problem 2(c): Combining lists of contraints
+
+Up to this point, we can only build singleton lists with `~` and `exists`: we don't have a way to produce *multiple* constraints using just those functions. Next, we'll build the last function we need: `and :: Fresh [Constraint] -> Fresh [Constraint] -> Fresh [Constraint]`. This function takes two lists of constraints and concatenates them, with the extra (yet important!) detail that these lists depend on fresh type variables. We need to make sure that the fresh type variables used by the first list are not also used by the second list!
+
+Remember that a `Fresh [Constraint]` is really a function `FreshNames -> ([Constraint], FreshNames)`: it will return the fresh names it *didn't* use, which is to say the ones that are still legal to be used elsewhere. You'll need to thread the remaining names from the first computation into the second one using `where` clauses or `let` expressions.
+
+```haskell
+ghci> runFresh (exists (\a -> a ~ TInt `and` a ~ TBool))
+[a0 :~ Int,a0 :~ Bool]
+
+ghci> runFresh (exists (\a -> TInt ~ a `and` exists (\b -> b ~ TList a)))
+[Int :~ a0,a1 :~ [a0]]
+```
+
+You might find it helpful to unpack the definition of `Fresh [Constraint]` here:
+
+```haskell
+and :: (FreshNames -> ([Constraint, FreshNames]))
+    -> (FreshNames -> ([Constraint, FreshNames]))
+    -> (FreshNames -> ([Constraint, FreshNames]))
+(fc1 `and` fc2) freshes = error "TBD: and"
+```
+
+
+### Problem 2(d): Type-checking primitive operations
+
+Now that we have the three functions `(~)`, `exists`, and `and`, we won't need to worry about managing the source of fresh names anymore. We can just use those functions and trust that they'll take care of it for us.
+
+It's time to type-check some Nano programs! We'll start with the primitive operations of Nano itself, such as addtion `+` and equality comparison `==`. The type-checking rules for these operations are given in the `preludeTypes` list, and it's your job to fill in these rules.
+
+Remember how we broke down our problem at the start of this part:
+
+> In each recursive call, we passed along the parent expression's expectation of what the child expression's type must be.
+
+When we're type-checking, we're given the *expected type* of the expression, and we must return a list of constraints that must be true if the expression is to have that type. For instance, we type-check `+` with the following function:
+
+```haskell
+\t -> t ~ TInt :=> TInt :=> TInt
+```
+
+This says that, if `+` is expected to have type `t`, then `t` had better be exactly `(Int) -> (Int) -> Int`. Likewise, we type-check `==` with the following function:
+
+```haskell
+\t -> exists (\a -> t ~ a :=> a :=> TBool)
+```
+
+This says that, if `==` is expected to have type `t`, then `t` had better be `(a) -> (a) -> Bool` for *some* type `a`. This is less restrictive than with `+`: we can use `==` to compare integers, booleans, strings, and lists, so `a` doesn't have to be one fixed type. All we ask is that, if you use `==`, you'd better be comparing two pieces of data that have the same type.
+
+As a warm-up, fill out the remaining rules of `preludeTypes`. You can follow the examples of `+` and `==` in every case.  In the examples and tests, we use a helper function `getPrimitive` to look up a specific primitive by name. You shouldn't use this in any of your solutions, but you may find it useful for testing your code.
+
+```haskell
+ghci> runFresh (getPrimitive "+" preludeTypes (TVar "p"))
+[p :~ (Int) -> (Int) -> Int]
+
+ghci> runFresh (getPrimitive "==" preludeTypes (TVar "p"))
+[p :~ (a0) -> (a0) -> Bool]
+
+ghci> runFresh (getPrimitive ":" preludeTypes (TVar "p"))
+[p :~ (a0) -> ([a0]) -> [a0]]
+```
+
+
+### Problem 2(e): Constraints for literals
+
+```haskell
+ghci> runFresh (check (EInt 42) [] (TVar "p"))
+[p :~ Int]
+
+ghci> runFresh (check (EBool True) [] (TVar "p"))
+[p :~ Bool]
+```
+
+
+### Problem 2(f): Constraints for variables
+
+```haskell
+ghci> let env = [("x", BoundVar (TVar "a")), ("y", BoundLet (EVar ":") preludeTypes)]
+
+ghci> runFresh (check (EVar "x") env (TVar "p"))
+[p :~ a]
+
+ghci> runFresh (check (EVar "+") preludeTypes (TVar "p"))
+[p :~ (Int) -> (Int) -> Int]
+
+ghci> runFresh (check (EVar "y") env (TVar "p"))
+[p :~ (a0) -> ([a0]) -> [a0]]
+```
+
+
+### Problem 2(g): Constraints for function application
+
+```haskell
+ghci> runFresh (check (parseString "42 + x") (("x", BoundVar (TVar "tx")) : preludeTypes) (TVar "p"))
+[(a1) -> (a0) -> p :~ (Int) -> (Int) -> Int,a1 :~ Int,a0 :~ tx]
+
+ghci> runFresh (check (parseString "1 == 2") preludeTypes (TVar "p"))
+[(a1) -> (a0) -> p :~ (a2) -> (a2) -> Bool,a1 :~ Int,a0 :~ Int]
+```
+
+
+### Problem 2(h): Constraints for lambda abstraction
+
+```haskell
+ghci> runFresh (check (parseString "\\x -> x") preludeTypes (TVar "p"))
+[a1 :~ a0,p :~ (a0) -> a1]
+
+ghci> runFresh (check (parseString "\\x -> 42") preludeTypes (TVar "p"))
+[a1 :~ Int,p :~ (a0) -> a1]
+
+ghci> runFresh (check (parseString "\\f -> [f 42, True]") preludeTypes (TVar "p"))
+[ p :~ (a0) -> a1,
+    (a3) -> (a2) -> a1 :~ (a4) -> ([a4]) -> [a4],
+      (a5) -> a3 :~ a0,
+        a5 :~ Int,
+      (a7) -> (a6) -> a2 :~ (a8) -> ([a8]) -> [a8],
+        a7 :~ Bool,
+        a6 :~ [a9] ]
+```
+
+
+### Problem 2(i): Constraints for let-expressions
+
+```haskell
+```
+
+
+### Problem 2(j): Constraints for recursive functions
+
+```haskell
+```

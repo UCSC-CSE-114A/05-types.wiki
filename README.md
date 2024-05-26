@@ -120,7 +120,7 @@ You may also find it useful to use the Haskell interpreter, GHCi, to test your c
 
 ## Part 1: Unification and constraint solving (`Unify.hs`)
 
-In this part, we will implement [a classic algorithm](https://en.wikipedia.org/wiki/Unification_(computer_science)#Unification_algorithms) for solving systems of equality constraints. Later, in Part 2, we use this algorithm to solve for the type of a Nano expression.
+In this part, we will implement [a classic algorithm](https://en.wikipedia.org/wiki/Unification_(computer_science)#Unification_algorithms) for inferring types that meet a given list of requirements, or *constraints*. Our goal in Part 2 will be to generate a list of constraints for the type of a Nano program, so that we can use the algorithm in *this* part to infer to correct type for that program.
 
 The types of Nano are modeled as values of the `Type` type in Haskell:
 ```haskell

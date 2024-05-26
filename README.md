@@ -164,20 +164,20 @@ False
 ```
 
 
-### Problem (b): Performing one substitution
+### Problem 1(b): Performing one substitution
 
 *Substitution* is the operation of replacing all occurrences of some variable with its definition. For instance, if we have a type `TList (TVar "x") :=> TVar "x"`, and we know that the type variable `x` is defined as `TInt`, then substituting for that definition gives `TList TInt :=> TInt`.
 
 Implement a function `substituteOne :: (TyVar, Type) -> Type -> Type`.
 
 ```haskell
-ghci> substitute ("a", TVar "b") (TVar "a" => TVar "a")
+ghci> substituteOne ("a", TVar "b") (TVar "a" => TVar "a")
 (b) -> b
 
-ghci> substitute ("a", TList TInt) (TList [TVar "a"])
+ghci> substituteOne ("a", TList TInt) (TList [TVar "a"])
 [[Int]]
 
-ghci> substitute ("a", TInt) (TVar "b")
+ghci> substituteOne ("a", TInt) (TVar "b")
 b
 ```
 

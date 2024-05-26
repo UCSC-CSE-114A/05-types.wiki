@@ -50,7 +50,6 @@ When you are ready to submit your solutions to the autograder, follow these inst
         --user "YOUR UCSC EMAIL HERE" \
         --pass "YOUR AUTOGRADER PASSWORD HERE" \
         INTEGRITY.md \
-        src/Language/Nano/Unify.hs \
         src/Language/Nano/TypeCheck.hs
     ```
     This command will submit your code for evaluation and print out the autograding results.
@@ -73,7 +72,7 @@ If you cannot get your implementation of a function to compile by the time you s
 
 ## Solving the Problems
 
-In this assignment, you will edit the [src/Language/Nano/Unify.hs](../blob/main/src/Language/Nano/Unify.hs) and [src/Language/Nano/TypeCheck.hs](../blob/main/src/Language/Nano/TypeCheck.hs) files. These files contains a set of functions with bodies that simply throw an error (`error "TBD: "`); your mission is to complete those functions according to the problem descriptions below. You should only need to modify the parts of the files that say `error "TBD: ..."` with suitable Haskell implementations. However, you may define your own helper functions if it helps you; and if you're asked to fill in a function definition, such as:
+In this assignment, you will edit the [src/Language/Nano/TypeCheck.hs](../blob/main/src/Language/Nano/TypeCheck.hs) file. This file contains a set of functions with bodies that simply throw an error (`error "TBD: ..."`); your mission is to complete those functions according to the problem descriptions below. You should only need to modify the parts of the files that say `error "TBD: ..."` with suitable Haskell implementations. However, you may define your own helper functions if it helps you; and if you're asked to fill in a function definition, such as:
 
 ```haskell
 f xs = error "TBD: ..."
@@ -87,8 +86,6 @@ f (x:xs) = ...
 ```
 
 Most problems require relatively little code ranging from 2 to 10 lines. Some functions, particularly `unify` and `check`, will have many clauses due to pattern matching; then each clause should individually require relatively little code. If any clause requires more than that, you can be sure that you need to rethink your solution.
-
-For this assignment, you are welcome to use most standard library functions. We may even recommend specific library functions in the problem descriptions. The purpose of this assignment is not to test you on your knowledge of basic Haskell knowledge -- it's to learn about type inference and constraint solving!
 
 
 ## Checking your Solutions
@@ -118,131 +115,386 @@ You may also find it useful to use the Haskell interpreter, GHCi, to test your c
 
 # Problem descriptions
 
-## Part 1: Unification and constraint solving (`Unify.hs`)
+## Data Structures and Overview
 
-In this part, we will implement [a classic algorithm](https://en.wikipedia.org/wiki/Unification_(computer_science)#Unification_algorithms) for inferring types that meet a given list of requirements, or *constraints*. Our goal in Part 2 will be to generate a list of constraints for the type of a Nano program, so that we can use the algorithm in *this* part to infer to correct type for that program.
+This assignment builds upon our previous implementation of Nano from HW4,
+so most data types in `Types.hs` are the same.
+We have added the following definitions to support type inference.
 
-The types of Nano are modeled as values of the `Type` type in Haskell:
+### Types
+
+We will use the following Haskell datatypes to represent Nano's types and poly-types:
+
 ```haskell
 data Type
-  = TInt           -- Int
-  | TBool          -- Bool
-  | Type :=> Type  -- function type: T1 -> T2
-  | TList Type     -- list type: [T]
-  | TVar TyVar     -- type variable: a, b, c
+  = TInt             -- Int
+  | TBool            -- Bool
+  | Type :=> Type    -- function type: T1 -> T2
+  | TVar TVar        -- type variable: a, b, c
+  | TList Type       -- list type: [T]
 
-type TyVar = String
+data Poly = Mono Type        -- mono-type
+          | Forall TVar Poly -- polymorphic type
 ```
-For example, the type we would call `[Int]` would be represented within Haskell as the *value* `TList TInt`. (A *value*, because the Haskell algorithm we're developing needs to *operate on* descriptions of Nano types!)
 
-While most of these Nano types correspond to concrete Haskell types, the `TVar` type is different: as a variable, it represents an *unknown* type. These are essential to solving equality constraints: if we discover that `a = Int` -- that `a` is *defined* to be `Int` -- then we can substitute `Int` everywhere we find `a`! The entire purpose of the unification algorithm we'll be building is to eliminate as many variables as we can, by finding as many definitions `a = T` as we can.
-
-When we find such a definition, we'll want to keep track of it. Just like how the environments we worked with in Assignments 3 and 4 kept track of the value each variable was bound to, a *type definition* environment keeps track of what type each type variable is defined as. If a type variable isn't in the type environment, it's *undefined* -- we still don't know what it has to be. Type definition environments are modeled by the following Haskell type:
+where `TVar` is just a type alias for `String` used to represent type variable names:
 
 ```haskell
-type TypeDefs = [(TyVar, Type)]
+type Id = String
 ```
 
-For instance, the type environment `[("a", TList (TVar "b")), ("b", TInt)]` says that `a = [b]` and `b = Int`. If we happen to have a program whose type is `a`, then we can apply the typing environment in sequence to discover that, in fact, its type is specifically `[Int]`. Since we'll be replacing variables with types a lot, substitution will be an important building block for this part. In fact, that's just about where we'll begin!
-
-
-### Problem (a): Finding type variables
-
-In order to *substitute* for type variables, we'll need to be able to *find* those type variables. As a warm-up, implement the function `occursIn :: TyVar -> Type -> Bool`, which returns `True` if a given type variable is used in the given type.
-
-This function is convenient to use as [an infix operator](https://wiki.haskell.org/Infix_operator), as in the examples below; this reads more like English ("does this variable occur in this type?"). If we used it as a regular function (as in `occursIn "a" TInt`, it doesn't read quite as directly. Nonetheless, both forms behave the same -- infix functions are just syntax sugar that sometimes make code more pleasant to read.
+For example, a Nano type `Int -> Int` is represented inside your type checker as:
 
 ```haskell
-ghci> "a" `occursIn` TInt
-False
-
-ghci> "b" `occursIn` TList (TVar "a") :=> TVar "b"
-True
-
-ghci> "c" `occursIn` TList (TVar "a") :=> TVar "b"
-False
+TInt :=> TInt
 ```
 
-
-### Problem 1(b): Performing one substitution
-
-*Substitution* is the operation of replacing all occurrences of some variable with its definition. For instance, if we have a type `TList (TVar "x") :=> TVar "x"`, and we know that the type variable `x` is defined as `TInt`, then substituting for that definition gives `TList TInt :=> TInt`.
-
-Implement a function `substituteOne :: (TyVar, Type) -> Type -> Type`.
+whereas a polymorphic Nano type `forall a . List a -> a` is represented as:
 
 ```haskell
-ghci> substituteOne ("a", TVar "b") (TVar "a" => TVar "a")
-(b) -> b
-
-ghci> substituteOne ("a", TList TInt) (TList [TVar "a"])
-[[Int]]
-
-ghci> substituteOne ("a", TInt) (TVar "b")
-b
+Forall "a" (Mono (TList (TVar "a") :=> TVar "a"))
 ```
 
+(or simply `forall "a" (list "a" :=> "a")` using convenience functions `forall` and `list`, also defined in `Types.hs`).
 
-### Problem (c): Performing many substitutions
+### Type Environment
 
-As noted earlier, we'll want to be able to perform *many* substitutions in sequence. Implement a function `substituteAll :: TypeDefs -> Type -> Type` that applies a sequence of type definitions from left to right.
+A **type environment** is simply a dictionary that maps program variables to poly-types.
+As before, the dictionary is implemented as a list of pairs:
 
 ```haskell
-ghci> substituteAll [("a", TList (TVar "b")), ("b", TInt)] (TList (TVar "a" :=> TVar "b"))
-[([Int]) -> Int]
-
-ghci> substituteAll [] (TVar "a" :=> TInt)
-(a) -> Int
+type TypeEnv = [(Id, Poly)]
 ```
 
+### Type Substitution
 
-### Problem (d): Unification
-
-It's time to solve some typing constraints! For us, a type equation like `T1 = T2` will be written as `T1 :~ T2`, where the `:~` means "should be the same as". We model constraints with the following Haskell type:
+A **type substitution** is also a dictionary, but it maps *type variables* to *types* they should be replaced with:
 
 ```haskell
-data Constraint = Type :~ Type
+type Subst = [(TVar, Type)]
 ```
 
-For example, a constraint `(TVar "a" :=> TInt) :~ (TBool :=> TVar "b")` says that the function type `(a) -> Int` ought to be the same type as `(Bool) -> b`. More generally, the only way two function types can be the same is if their input types are the same and if their output types are the same. The same goes for lists: two list types (`[A]`, `[B]`) are the same if and only if their element types (`A`, `B`) are the same. So, if we see constraints between similar types like these, we can simplify those constraints:
+Throughout the assignment, make sure that the keys (type variables) in the substitution are *unique*.
+You also get to *assume* this property when you implement operations on substitutions.
 
-* `x1 :=> y1` is the same as `x2 :=> y2` if `x1` is the same as `x2` and `y1` is the same as `y2`.
-* `TList x` is the same as `TList y` if `x` is the same as `y`.
-* `TInt` is the same as `TInt`, no matter what.
-* `TBool` is the same as `TBool`, no matter what.
-* `TVar x` is the same as `TVar y` if the variable names `x` and `y` are equal.
 
-On the other hand, if a constraint says that a variable should be the same as some *other* type, then this constraint is a *type definition*, and we should add that definition to our type definitions environment. Not only that, but any other constraint involving this variable can be simplified: we can substitute that variable by its definition, completely eliminating this variable from any other constraints.
 
-There's one catch: a constraint like `TVar "x" :~ (TInt :=> TVar "x")` says that type `x` is defined in terms of *itself*. It's a function that takes an integer and returns a function that takes an integer and returns a function that takes an integer (...), and on and on. Such types are nonsense, so we say that this constraint is a contradiction; we can't make these types be the same!
+## Part 1: Warm-up (70 points)
 
-If we want to solve a list of constraints and find the type definitions that make them true, we need to account for the possibility of error. We will *either* return a type definitions environment, if we succeed, *or* return an error message. In Haskell, we can model this kind of either-or type as an [`Either`](https://hackage.haskell.org/package/base-4.20.0.0/docs/Prelude.html#t:Either):
+In this problem, you will implement some helper functions for your type-checker
+which you will need later on.
+
+
+### Problem 1(a): Free type variables (20 points)
+
+First implement two functions that compute the list of *free type variables*
+in a type and in a poly-type.
+Note: to enable overloading (using a function with the same name for types and poly-types),
+this function is defined as part of a type class `HasTVars`.
 
 ```haskell
-data Either a b
-  = Left a
-  | Right b
+instance HasTVars Type where
+  freeTVars t     = error "TBD: ..."
+
+instance HasTVars Poly where
+  freeTVars s     = error "TBD: ..."
 ```
 
-`Either` looks a lot like `Maybe`: if you squint, `Right` looks a lot like `Just`. The difference is that `Either`'s version of `Nothing`, called `Left`, also carries a value. By using either, we can give our constraint solving function, `solve`, an appropriate type: `solve :: [Constraint] -> Either Error TypeDefs` will take a list of constraints and either yield an `Error` (if the list of constraints includes a contradiction, like `TInt :~ TBool`) or a `TypeDefs` with definitions for all of the type variables it was able to solve for.
+As always, you are allowed (and encouraged) to replace `freeTVars t` and `freeTVars s` with multiple equations for different patterns.
 
-We've implemented `solve` in terms of a **tail-recursive** helper function `unify`, which takes as an additional argument the `TypeDefs` of variables solved so far. It's your job to implement `unify`. Following what we described above, every step of `unify` should either break a constraint into simpler constraints, identify a variable definition, succeed by running out of constraints to solve, or fail due to a contradictory constraint. In the failure case, you should the helper function `unifyFail` to make sure the right error message is generated. We've also provided a helper function `substitute` that you can use to eliminate a variable from the rest of the constraints.
-
-You should add a separate clause for every non-failure case, plus  a final catch-all clause that fails if you couldn't find a way to simplify or solve a constraint. You should expect to have about nine clauses; and every clause should take *at most* three lines to implement. If any clause is getting too complicated, take a step back and reconsider your approach!
+Throughout this assignment, you are allowed to use any library functions,
+as long as you don't add new `import` statements.
+In particular, some useful functions from the `List` library include `delete`, `nub`, and `\\` (look them up on Hoogle).
+Note: the `List` library is imported *qualified*:
 
 ```haskell
-ghci> solve [TVar "a" :~ TInt, (TVar "a" :=> TBool) :~ TVar "b"]
-Right [("a",Int),("b",(Int) -> Bool)]
-
-ghci> solve [(TVar "a" :=> TBool) :~ TVar "b", TVar "a" :~ TInt]
-Right [("b",(a) -> Bool),("a",Int)]
-
-ghci> solve [TVar "a" :~ TList (TVar "b"), TVar "b" :~ (TInt :=> TVar "a")]
-Left (Error {errMsg = "cannot unify `b` and `(Int) -> [b]`"})
-
-ghci> solve [(TVar "a" :=> TBool) :~ (TInt :=> TVar "a")]
-Left (Error {errMsg = "cannot unify `Bool` and `Int`"})
+import qualified Data.List as L
 ```
 
-## Part 2: Type inference and constraint generation (`TypeCheck.hs`)
+So whenever you want to use a function from that library, you have to prefix its name with `L.` (e.g. `L.delete`).
 
-(to be written)
+When you are done you should get the following behavior:
+
+```haskell
+>>> freeTVars TInt
+[]
+
+>>> freeTVars (TVar "a")
+["a"]
+
+>>> freeTVars (forall "a" (list "a" :=> "a"))
+[]
+```
+
+
+### Problem 1(b): Substitutions (50 points)
+
+Implement a function to lookup what a type variable maps to in a substitution:
+
+```haskell
+lookupTVar :: TVar -> Subst -> Type
+```
+and a function to remove the mapping for a given type variable from a substitution
+(recall that all variables in a substitution are supposed to be unique):
+
+```haskell
+removeTVar :: TVar -> Subst -> Subst
+```
+When you are done you should get the following behavior:
+
+```haskell
+>>> lookupTVar "a" [("a", TInt)]
+Int
+
+>>> lookupTVar "a" [("b", TInt)]
+a
+
+>>> removeTVar "a" [("a", TInt)]
+[]
+
+>>> removeTVar "a" [("b", TInt)]
+[("b",Int)]
+```
+
+Next, use `lookupTVar` and `removeTVar` to write
+two functions that *apply a substitution*
+to a type and to a poly-type
+(both named `apply`):
+
+```haskell
+instance Substitutable Type where
+  apply sub t         = error "TBD: ..."
+
+instance Substitutable Poly where
+  apply sub p         = error "TBD: ..."
+```
+
+Once you have implemented this functionality and
+recompiled, you should get the following behavior:
+
+```haskell
+>>> apply [("a",TInt)] (list "a")
+[Int]
+
+>>> apply [("a",TInt)] (forall "a" $ list "a")
+forall a . [a]
+```
+
+Finally, use `apply` to implement the function `extendSubst`,
+which extends a substitution with a new type assignment:
+
+```haskell
+extendSubst :: Subst -> TVar -> Type -> Subst
+```
+When you are done you should get the following behavior:
+
+```haskell
+>>> extendSubst [("a", TInt)] "b" TBool
+[("b",Bool), ("a",Int)]
+
+>>> extendSubst [("a", list "b")] "b" TBool
+[("b",Bool), ("a",[Bool])]
+```
+
+
+## Part 2: Unification (50 points)
+
+Unification is a crucial part of type inference.
+In a nutshell, the inference algorithm works by:
+
+  * recursively traversing the program, assembling expression types from the types of their sub-expressions;
+  * when some type is not yet known, it picks a **fresh type variable** to represent this type;
+  * whenever two types must be the same, the algorithm tries to **unify** them and figure out what these type variables actually stand for.
+
+A *fresh type variable* is a type variable that is distinct from all type variables the algorithm has generated before.
+Our implementation will name the fresh type variables `a0, a1, ...`.
+In order to remember the index of the first unused fresh variable,
+we introduce a new datatype:
+
+```haskell
+data InferState = InferState {
+    stSub :: Subst -- ^ current substitution
+  , stCnt :: Int   -- ^ number of fresh type variables generated so far
+}
+```
+
+which represents the "current state" of the unification and inference algorithms.
+It remembers how many fresh type variables the algorithm has generated so far,
+alongside the "current substitution".
+
+### Problem 2(a): Unification for type variables (20 points)
+
+Implement a function `unifyTVar st a t`
+that tries to unify a type variable `a` with a type `t`.
+If it succeeds, it records the new type assignment by extending the state `st`.
+If it fails, it throws an exception.
+
+```haskell
+unifyTVar :: InferState -> TVar -> Type -> InferState
+```
+
+You can use a helper function `extendState` to extend a substitution inside a state.
+
+**Assumption:**
+You can *assume* that `a` does not appear in the *domain* of `stSub st`
+(i.e. among the type variables it maps);
+remember to *guarantee* this property whenever you call `unifyTVar`.
+
+When you are done you should get the following behavior:
+
+```haskell
+>>> stSub $ unifyTVar initInferState "a" (list "b")
+[("a",[b])]
+
+>>> stSub $ unifyTVar initInferState "a" "a"
+[]
+
+>>> stSub $ unifyTVar initInferState "a" (list "a")
+*** Exception: Error {errMsg = "type error: cannot unify a and [a] (occurs check)"}
+```
+
+### Problem 2(b): Unification for types (30 points)
+
+Implement a function `unify st t1 t2`
+that tries to unify the types `t1` and `t2`.
+If it succeeds, it records the new type assignment by extending the state `st`.
+If it fails, it throws an exception.
+
+```haskell
+unify :: InferState -> Type -> Type -> InferState
+```
+
+**Assumption:**
+You can *assume* that any type variables in `t1` and `t2` do not appear in the domain of `stSub st`;
+remember to *guarantee* this property whenever you call `unify`.
+
+When you are done you should get the following behavior:
+
+```haskell
+>>> stSub $ unify initInferState TInt TInt
+[]
+
+>>> stSub $ unify initInferState TInt TBool
+*** Exception: Error {errMsg = "type error: cannot unify Int and Bool"}
+
+>>> stSub $ unify initInferState ("a" :=> TInt) (TBool :=> "b")
+[("b",Int),("a",Bool)]
+
+>>> stSub $ unify initInferState (list "a") (list $ list "a")
+*** Exception: Error {errMsg = "type error: cannot unify a and [a] (occurs check)"}
+```
+
+## Part 3: Type Inference (120 points)
+
+Now we have everything in place to implement type inference!
+
+### Problem 3(a): Mono-types (20 points)
+
+Let's first consider the fragment of the language without:
+
+  * binary operators
+  * conditionals
+  * let polymorphism
+  * recursion
+  * lists
+
+Implement the function `infer` for this fragment.
+This function takes arguments `st`, `gamma`, and `e`.  It attempts to infer the type of `e` in type environment `gamma`
+given that the current state is `st`.
+If `e` imposes constraints on the types of its sub-expressions,
+`infer` calls `unify` to enforce these constraints.
+If all unification steps succeed, `infer` returns the inferred type of `e` and a new state
+(possibly extended with new type assignments generated during unification).
+
+In this part, you can assume that the type environment maps all variables to mono-types, i.e. `Mono t`.
+
+In particular, you should observe the following behavior:
+
+```haskell
+>>> typeOfString "True"
+Bool
+
+>>> typeOfString "1"
+Int
+
+>>> typeOfString "(\\x -> x) 5"
+Int
+
+>>> typeOfString "(\\x -> x + 1) True"
+*** Exception: Error {errMsg = "type error: cannot unify Int and Bool"}
+```
+
+### Problem 3(b): Polymorphism (50 points)
+
+Now let's add support for polymorphism!
+
+  * In this version, variables in the type environment can have polymorphic types, like `forall a . a -> a`.
+
+  * Whenever we use a variable, we have to **instantiate** its poly-type,
+    i.e. replace all bound type variable with *fresh free type variables*.
+
+  * Whenever we define a variable using a `let`,
+    we have to **generalize** its type into a poly-type.
+
+First implement the function `generalize gamma t` that generalizes `t` into a poly-type,
+i.e. binds all its type variables that are *not free* in `gamma` with a `Forall`:
+
+```haskell
+generalize :: TypeEnv -> Type -> Poly
+```
+
+When you are done you should observe the following behavior:
+
+```haskell
+>>> generalize [] ("a" :=> "a")
+forall a . (a) -> a
+
+>>> generalize [("x", Mono "a")] ("a" :=> "a")
+(a) -> a
+```
+
+Next implement the function `instantiate n s` that instantiates a poly-type `s`
+by replacing its bound type variables with fresh type variables.
+Here `n` is the index of the first unused fresh type variable.
+
+```haskell
+instantiate :: Int -> Poly -> (Int, Type)
+```
+
+**Assumption:**
+In `instantiate n s`, you can assume that bound type variables in `s`
+cannot clash with `ai` where `i >= n`.
+Remember to *guarantee* this property whenever you construct your own polymorphic types.
+
+When you are done you should observe the following behavior:
+
+```haskell
+>>> instantiate 0 (Forall "a" (Forall "b" (Mono ("a" :=> "b"))))
+(2,(a0) -> a1)
+```
+
+Finally, modify the function `infer` to support polymorphism.
+
+When you are done, your implementation should be able to
+type-check the "double identity" example from the lecture:
+
+```haskell
+>>> typeOfString "let id = \\x -> x in let y = id 5 in id (\\z -> z + y)"
+(Int) -> Int
+```
+
+### Problem 3(c): Built-in functions (20 points)
+
+Instead of implementing separate type inference for binary operators, conditionals, and list,
+we decided to represent them as **built-in functions**
+and reuse the type inference for variables and function application.
+
+Fill in the types of built-in functions inside `preludeTypes`
+(we have pre-filled the one for `+`).
+Remember that you are not allowed to use `a0, a1, ...` as bound type variables,
+since those are reserved for use as free type variables by the algorithm.
+
+### Problem 3(d): Recursion (30 points)
+
+Modify your implementation of `infer` to support recursive function definitions.
+Once you are done, all tests should pass.

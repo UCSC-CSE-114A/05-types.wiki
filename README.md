@@ -1,26 +1,14 @@
-# Assignment 5: Type inference and constraint solving (240 points)
+# Assignment 5: Type Inference and Constraint Solving (240 points)
 
-In [Assignment 4](https://github.com/UCSC-CSE-114A/04-nano/wiki/README), you wrote a *runtime interpreter* for a small programming language called Nano that resembles a very small, very limited cousin of Haskell. This interpreter allows you to *execute* Nano programs and see what their results are. However, some Nano programs don't really make sense: for example, what should `"vaporeon" && True` mean? Should it even *have* a meaning? In fact, our Nano interpreter will probably throw an error for such a program. Wouldn't it be great if we could tell if a Nano program was going to fail before we ran it?
+In [Assignment 4](https://github.com/UCSC-CSE-114A/04-nano/wiki/README), you wrote an *interpreter* for the Nano programming languages, which resembles a (very, very small) cousin of Haskell. This interpreter lets you *execute* Nano programs and see what their results are. However, some Nano programs don't really make sense: for example, what should a program like `3 && True` or `(\x -> x) && False`, or `3 + head` mean? Should these programs even *have* a meaning? In fact, our Nano interpreter will throw an error for them. Wouldn't it be great if we could tell if a Nano program was going to fail *before* we ran it?
 
-By now, you will have seen Haskell report *type errors* for this kind of situation. For instance, here's what Haskell tells us about `"vaporeon" && True`:
+By now, you will have seen Haskell report *type errors* for this kind of situation. For example, you can use the `:t` command in GHCi to ask what the type of any Haskell expression is -- *without actually evaluating the expression*. This is called type checking, and it's a form of *static analysis*: static, because it occurs before run time, and analysis, because we are studying a program to obtain some information about it. Type checking can't catch *all* errors; but if your program type-checks, then you're *guaranteed* that it won't exhibit the kinds of errors that your *type system* is meant to catch.
 
-```haskell
-ghci> :t "vaporeon" && True
+In this assignment, you will implement a type checker for Nano, just like the `:t` command in GHCi. If a program fails to type-check, you will be able to identify the error (e.g., if your program tried to add `3` and `False`); and if a program *does* type-check, you will be able to say what its type actually is.
 
-<interactive>:1:1: error:
-    • Couldn't match type ‘[Char]’ with ‘Bool’
-      Expected: Bool
-        Actual: String
-    • In the first argument of ‘(&&)’, namely ‘"vaporeon"’
-      In the expression: "vaporeon" && True
-```
-
-Haskell knows that the `&&` operator expects two booleans (and returns another); but we've passed it a list, and lists aren't booleans! This is called type checking, and it's a form of *static analysis*: static, because it occurs before runtime, and analysis, because we are studying a program to obtain some information about it. Type checking can't catch *all* errors; but if your program type-checks, then you're *guaranteed* that it won't exhibit the kinds of errors that your *type system* is meant to catch.
-
-In this assignment, you will implement a type checker for Nano, just like the `:t` command in GHCi. If a program fails to type-check, you will be able to identify the types that failed to "match", as Haskell put it above; and if a program *does* type-check, you will be able to say what its type actually is. As a bonus, your checker will support *type polymorphism*, so that generic functions like `id` and `map` can be defined without having to write down specialized copies for every type of data you want to invoke them on.
+As a bonus, your checker is designed in such a way that it can support *type polymorphism*, so that generic functions like `\x -> x` and `map` can be defined without having to write down specialized copies for every type of data you want to invoke them on.  (However, that part of the assignment will be optional.)
 
 **Note:** Start early! Type inference has many subtle points that can take a while to get right.
-
 
 ## Environment and Setup
 
@@ -57,7 +45,7 @@ When you are ready to submit your solutions to the autograder, follow these inst
 
 If you worked on a team, then **each teammate still needs to individually submit the assignment to the autograder** and will individually receive a grade.
 
-**Important:** If you choose to work as a team of two, **both teammates will still be expected to understand and explain all of the team's submitted code during code walks**. So you need to **work on all the problems collaboratively (e.g., Alice and Bob pair program on all problems), rather than splitting it up** (e.g., Alice does problem 1 alone, Bob does problem 2 alone, ...). As a result, working on a team may actually be *harder* than working alone (e.g., if your teammate isn't great at communication and collaboration). We recommend working alone *unless* you have already identified a teammate who you know well and are confident that you can communicate and collaborate well with.
+**Important:** If you choose to work as a team of two, **both teammates will still be expected to understand and explain all of the team's submitted code**. So you need to **work on all the problems collaboratively (e.g., Alice and Bob pair program on all problems), rather than splitting it up** (e.g., Alice does problem 1 alone, Bob does problem 2 alone, ...). As a result, working on a team may actually be *harder* than working alone (e.g., if your teammate isn't great at communication and collaboration). We recommend working alone *unless* you have already identified a teammate who you know well and are confident that you can communicate and collaborate well with.
 
 You can submit as many times as you like before the deadline, and only the last submission will be counted.
 
@@ -86,7 +74,6 @@ f (x:xs) = ...
 ```
 
 Most problems require relatively little code ranging from 2 to 10 lines. Some functions, particularly `unify` and `check`, will have many clauses due to pattern matching; then each clause should individually require relatively little code. If any clause requires more than that, you can be sure that you need to rethink your solution.
-
 
 ## Checking your Solutions
 
@@ -118,29 +105,29 @@ You may also find it useful to use the Haskell interpreter, GHCi, to test your c
 ## Data Structures and Overview
 
 This assignment builds upon our previous implementation of Nano from HW4,
-so most data types in `Types.hs` are the same.
+so most data types in `Types.hs` are the same as they were before.
 We have added the following definitions to support type inference.
 
 ### Types
 
-We will use the following Haskell datatypes to represent Nano's types and poly-types:
+We will use the following Haskell data types to represent Nano's types and *poly-types*.  (A "poly-type" is a *polymorphic* type, like the type of the identity function, `\x -> x`: its type is `forall a . a -> a`.  (Haskell also has polymorphic types, but you don't usually write the `forall a .` part.)
 
 ```haskell
 data Type
   = TInt             -- Int
   | TBool            -- Bool
   | Type :=> Type    -- function type: T1 -> T2
-  | TVar TVar        -- type variable: a, b, c
+  | TVar TId        -- type variable: a, b, c
   | TList Type       -- list type: [T]
 
 data Poly = Mono Type        -- mono-type
           | Forall TVar Poly -- polymorphic type
 ```
 
-where `TVar` is just a type alias for `String` used to represent type variable names:
+where `TId` is just a type alias for `String`, used to represent type variable names:
 
 ```haskell
-type Id = String
+type TId = String
 ```
 
 For example, a Nano type `Int -> Int` is represented inside your type checker as:
@@ -159,7 +146,7 @@ Forall "a" (Mono (TList (TVar "a") :=> TVar "a"))
 
 ### Type Environment
 
-A **type environment** is simply a dictionary that maps program variables to poly-types.
+A **type environment** is a dictionary that maps program variables to poly-types.
 As before, the dictionary is implemented as a list of pairs:
 
 ```haskell
@@ -168,22 +155,19 @@ type TypeEnv = [(Id, Poly)]
 
 ### Type Substitution
 
-A **type substitution** is also a dictionary, but it maps *type variables* to *types* they should be replaced with:
+A **type substitution** (or just "substitution" for short) is also a dictionary, but it maps *type variables* to *types* they should be replaced with:
 
 ```haskell
-type Subst = [(TVar, Type)]
+type Subst = [(TId, Type)]
 ```
 
-Throughout the assignment, make sure that the keys (type variables) in the substitution are *unique*.
+Throughout the assignment, make sure that the keys (type variables) in a substitution are *unique*.
 You also get to *assume* this property when you implement operations on substitutions.
-
-
 
 ## Part 1: Warm-up (70 points)
 
 In this problem, you will implement some helper functions for your type-checker
 which you will need later on.
-
 
 ### Problem 1(a): Free type variables (20 points)
 
@@ -193,11 +177,15 @@ Note: to enable overloading (using a function with the same name for types and p
 this function is defined as part of a type class `HasTVars`.
 
 ```haskell
+-- | Type variables of a type
 instance HasTVars Type where
-  freeTVars t     = error "TBD: ..."
+  freeTVars :: Type -> [TId]
+  freeTVars t     = error "TBD: type freeTVars"
 
+-- | Free type variables of a poly-type (remove forall-bound vars)
 instance HasTVars Poly where
-  freeTVars s     = error "TBD: ..."
+  freeTVars :: Poly -> [TId]
+  freeTVars s     = error "TBD: poly freeTVars"
 ```
 
 As always, you are allowed (and encouraged) to replace `freeTVars t` and `freeTVars s` with multiple equations for different patterns.
@@ -225,7 +213,6 @@ When you are done you should get the following behavior:
 >>> freeTVars (forall "a" (list "a" :=> "a"))
 []
 ```
-
 
 ### Problem 1(b): Substitutions (50 points)
 
@@ -295,7 +282,6 @@ When you are done you should get the following behavior:
 >>> extendSubst [("a", list "b")] "b" TBool
 [("b",Bool), ("a",[Bool])]
 ```
-
 
 ## Part 2: Unification (50 points)
 

@@ -1,4 +1,4 @@
-# Assignment 5: Type Inference and Constraint Solving (200 points)
+# Assignment 5: Type Inference and Constraint Solving (210 points)
 
 In [Assignment 4](https://github.com/UCSC-CSE-114A/04-nano/wiki/README), you wrote an *interpreter* for the Nano programming language, which resembles a (very, very small) cousin of Haskell. This interpreter lets you *execute* Nano programs and see what their results are.
 

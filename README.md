@@ -274,16 +274,16 @@ removeTVar :: TVar -> Subst -> Subst
 When you are done you should get the following behavior:
 
 ```haskell
->>> lookupTVar "a" [("a", TInt)]
+ghci> lookupTVar "a" [("a", TInt)]
 Int
 
->>> lookupTVar "a" [("b", TInt)]
+ghci> lookupTVar "a" [("b", TInt)]
 a
 
->>> removeTVar "a" [("a", TInt)]
+ghci> removeTVar "a" [("a", TInt)]
 []
 
->>> removeTVar "a" [("b", TInt)]
+ghci> removeTVar "a" [("b", TInt)]
 [("b",Int)]
 ```
 
@@ -399,13 +399,13 @@ remember to *guarantee* this property whenever you call `unifyTVar`.
 When you are done you should get the following behavior:
 
 ```haskell
->>> stSub $ unifyTVar initInferState "a" (list "b")
+ghci> stSub $ unifyTVar initInferState "a" (list "b")
 [("a",[b])]
 
->>> stSub $ unifyTVar initInferState "a" "a"
+ghci> stSub $ unifyTVar initInferState "a" "a"
 []
 
->>> stSub $ unifyTVar initInferState "a" (list "a")
+ghci> stSub $ unifyTVar initInferState "a" (list "a")
 *** Exception: Error {errMsg = "type error: cannot unify a and [a] (occurs check)"}
 ```
 
@@ -427,16 +427,16 @@ remember to *guarantee* this property whenever you call `unify`.
 When you are done you should get the following behavior:
 
 ```haskell
->>> stSub $ unify initInferState TInt TInt
+ghci> stSub $ unify initInferState TInt TInt
 []
 
->>> stSub $ unify initInferState TInt TBool
+ghci> stSub $ unify initInferState TInt TBool
 *** Exception: Error {errMsg = "type error: cannot unify Int and Bool"}
 
->>> stSub $ unify initInferState ("a" :=> TInt) (TBool :=> "b")
+ghci> stSub $ unify initInferState ("a" :=> TInt) (TBool :=> "b")
 [("b",Int),("a",Bool)]
 
->>> stSub $ unify initInferState (list "a") (list $ list "a")
+ghci> stSub $ unify initInferState (list "a") (list $ list "a")
 *** Exception: Error {errMsg = "type error: cannot unify a and [a] (occurs check)"}
 ```
 
@@ -467,16 +467,16 @@ In this part, you can assume that the type environment maps all variables to mon
 In particular, you should observe the following behavior:
 
 ```haskell
->>> typeOfString "True"
+ghci> typeOfString "True"
 Bool
 
->>> typeOfString "1"
+ghci> typeOfString "1"
 Int
 
->>> typeOfString "(\\x -> x) 5"
+ghci> typeOfString "(\\x -> x) 5"
 Int
 
->>> typeOfString "(\\x -> x + 1) True"
+ghci> typeOfString "(\\x -> x + 1) True"
 *** Exception: Error {errMsg = "type error: cannot unify Int and Bool"}
 ```
 
@@ -502,10 +502,10 @@ generalize :: TypeEnv -> Type -> Poly
 When you are done you should observe the following behavior:
 
 ```haskell
->>> generalize [] ("a" :=> "a")
+ghci> generalize [] ("a" :=> "a")
 forall a . (a) -> a
 
->>> generalize [("x", Mono "a")] ("a" :=> "a")
+ghci> generalize [("x", Mono "a")] ("a" :=> "a")
 (a) -> a
 ```
 
@@ -525,7 +525,7 @@ Remember to *guarantee* this property whenever you construct your own polymorphi
 When you are done you should observe the following behavior:
 
 ```haskell
->>> instantiate 0 (Forall "a" (Forall "b" (Mono ("a" :=> "b"))))
+ghci> instantiate 0 (Forall "a" (Forall "b" (Mono ("a" :=> "b"))))
 (2,(a0) -> a1)
 ```
 
@@ -535,7 +535,7 @@ When you are done, your implementation should be able to
 type-check the "double identity" example from the lecture:
 
 ```haskell
->>> typeOfString "let id = \\x -> x in let y = id 5 in id (\\z -> z + y)"
+ghci> typeOfString "let id = \\x -> x in let y = id 5 in id (\\z -> z + y)"
 (Int) -> Int
 ```
 

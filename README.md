@@ -1,8 +1,10 @@
 # Assignment 5: Type Inference and Constraint Solving (240 points)
 
-In [Assignment 4](https://github.com/UCSC-CSE-114A/04-nano/wiki/README), you wrote an *interpreter* for the Nano programming languages, which resembles a (very, very small) cousin of Haskell. This interpreter lets you *execute* Nano programs and see what their results are. However, some Nano programs don't really make sense: for example, what should a program like `3 && True` or `(\x -> x) && False`, or `3 + head` mean? Should these programs even *have* a meaning? In fact, our Nano interpreter will throw an error for them. Wouldn't it be great if we could tell if a Nano program was going to fail *before* we ran it?
+In [Assignment 4](https://github.com/UCSC-CSE-114A/04-nano/wiki/README), you wrote an *interpreter* for the Nano programming languages, which resembles a (very, very small) cousin of Haskell. This interpreter lets you *execute* Nano programs and see what their results are.
 
-By now, you will have seen Haskell report *type errors* for this kind of situation. For example, you can use the `:t` command in GHCi to ask what the type of any Haskell expression is -- *without actually evaluating the expression*. This is called type checking, and it's a form of *static analysis*: static, because it occurs before run time, and analysis, because we are studying a program to obtain some information about it. Type checking can't catch *all* errors; but if your program type-checks, then you're *guaranteed* that it won't exhibit the kinds of errors that your *type system* is meant to catch.
+However, some Nano programs don't really make sense: for example, what should a program like `3 && True`, or `(\x -> x) && False`, or `3 + head` mean? Should these programs even *have* a meaning? In fact, our Nano interpreter will throw an error for them. Wouldn't it be great if we could tell if a Nano program was going to fail *before* we ran it?
+
+By now, you will have seen Haskell report *type errors* for this kind of situation. For example, you can use the `:t` command in GHCi to ask what the type of any Haskell expression is -- *without actually evaluating the expression*. This is called type checking, and it's a form of *static analysis*: static, because it occurs before runtime, and analysis, because we are studying a program to obtain some information about it. Type checking can't catch *all* errors; but if your program is considered well-typed by the type checker, then you're *guaranteed* that it won't exhibit the kinds of errors that your *type system* is meant to catch.
 
 In this assignment, you will implement a type checker for Nano, just like the `:t` command in GHCi. If a program fails to type-check, you will be able to identify the error (e.g., if your program tried to add `3` and `False`); and if a program *does* type-check, you will be able to say what its type actually is.
 
@@ -19,7 +21,6 @@ To complete this assignment, you will need the following tools installed. You ca
 * The UCSC [autograder](https://github.com/edulinq/autograder-py) command-line interface
     - This can be installed using `python3 -m pip install autograder-py`.
     - You will need to have Python installed on your system to use the autograder client.
-
 
 ## Submission Instructions
 
@@ -117,14 +118,14 @@ data Type
   = TInt             -- Int
   | TBool            -- Bool
   | Type :=> Type    -- function type: T1 -> T2
-  | TVar TId        -- type variable: a, b, c
+  | TVar TId         -- type variable: a, b, c
   | TList Type       -- list type: [T]
 
 data Poly = Mono Type        -- mono-type
           | Forall TVar Poly -- polymorphic type
 ```
 
-where `TId` is just a type alias for `String`, used to represent type variable names:
+Above, `TId` is just a type alias for `String`, used to represent type variable names:
 
 ```haskell
 type TId = String
@@ -144,7 +145,7 @@ Forall "a" (Mono (TList (TVar "a") :=> TVar "a"))
 
 (or simply `forall "a" (list "a" :=> "a")` using convenience functions `forall` and `list`, also defined in `Types.hs`).
 
-### Type Environment
+### Type Environments
 
 A **type environment** is a dictionary that maps program variables to poly-types.
 As before, the dictionary is implemented as a list of pairs:
@@ -153,28 +154,48 @@ As before, the dictionary is implemented as a list of pairs:
 type TypeEnv = [(Id, Poly)]
 ```
 
-### Type Substitution
+For example, a type environment that maps the program variable `x` to the type `Int`, and maps the program variable `f` to the type `Int -> Int`, is represented as:
 
-A **type substitution** (or just "substitution" for short) is also a dictionary, but it maps *type variables* to *types* they should be replaced with:
+```haskell
+[("x", Mono TInt), ("f", Mono (TInt :=> TInt))]
+```
+
+### Type Substitutions
+
+A **type substitution** (or just "substitution" for short) is also a dictionary, but it maps *type variables* to *types* they should be replaced with.
 
 ```haskell
 type Subst = [(TId, Type)]
 ```
 
-Throughout the assignment, make sure that the keys (type variables) in a substitution are *unique*.
+For example, a substitution that maps the type variable `a` to the type `Int`, maps the type variable `b` to the type `Int -> [Int]`, and maps the type variable `c` to the type `d` (where `d` is itself a type variable), is represented as:
+
+```haskell
+[("a", TInt), ("b", TInt :=> TList TInt), ("c", TVar "d")]
+```
+
+Throughout the assignment, make sure that the keys (type variables) in a substitution are *unique*. 
 You also get to *assume* this property when you implement operations on substitutions.
 
 ## Part 1: Warm-up (70 points)
 
-In this problem, you will implement some helper functions for your type-checker
-which you will need later on.
+In this problem, you will implement some helper functions for your type checker.  These functions will be useful in later parts of the assignment.
 
 ### Problem 1(a): Free type variables (20 points)
 
-First implement two functions that compute the list of *free type variables*
-in a type and in a poly-type.
-Note: to enable overloading (using a function with the same name for types and poly-types),
-this function is defined as part of a type class `HasTVars`.
+First, implement two functions that compute the list of *free type variables* in a type and in a poly-type, in the order they appear in the type.
+
+A type variable is *free* if it is not bound by an enclosing `forall` binder.  For example, in the poly-type `forall a . a -> [b]`, the type variable `a` is bound, but `b` is free, so `freeTVars` should return `["b"]`:
+
+```haskell
+ghci> freeTVars (forall "a" ("a" :=> "b"))
+["b"]
+```
+
+The list that `freeTVars` returns should not contain duplicate elements.  For example, even though `a` occurs free twice in `a -> a -> b`, `freeTVars` should still return only `["a", "b"]`.
+
+To enable overloading (using a function with the same name for types and poly-types),
+the `freeTVars` function is part of a type class `HasTVars`.
 
 ```haskell
 -- | Type variables of a type
@@ -190,39 +211,62 @@ instance HasTVars Poly where
 
 As always, you are allowed (and encouraged) to replace `freeTVars t` and `freeTVars s` with multiple equations for different patterns.
 
+<details>
+  <summary>Hint</summary>
 Throughout this assignment, you are allowed to use any library functions,
 as long as you don't add new `import` statements.
-In particular, some useful functions from the `List` library include `delete`, `nub`, and `\\` (look them up on Hoogle).
-Note: the `List` library is imported *qualified*:
+In particular, some useful functions from the `List` library include `union` and `delete` (look them up on [Hoogle](https://hoogle.haskell.org/)).  Also, keep in mind that the `List` library is imported *qualified*:
 
 ```haskell
 import qualified Data.List as L
 ```
 
-So whenever you want to use a function from that library, you have to prefix its name with `L.` (e.g. `L.delete`).
+So whenever you want to use a function from that library, you have to prefix its name with `L.` (e.g., `L.delete`).
+</details>
 
-When you are done you should get the following behavior:
+When you are done, you should get the following behavior:
 
 ```haskell
->>> freeTVars TInt
+ghci> freeTVars TInt
 []
 
->>> freeTVars (TVar "a")
+ghci> freeTVars (forall "a" (list "a" :=> "a"))
+[]
+
+ghci> freeTVars (TVar "a")
 ["a"]
 
->>> freeTVars (forall "a" (list "a" :=> "a"))
+ghci> freeTVars (list (list "a"))
+["a"]
+
+ghci> (TVar "a" :=> TVar "b")
+["a", "b"]
+
+ghci> (TVar "a" :=> TVar "a")
+["a"]
+
+ghci> freeTVars (forall "a" (TVar "a" :=> TVar "b"))
+["b"]
+
+freeTVars (forall "a" (TVar "a" :=> TVar "a"))
 []
 ```
 
 ### Problem 1(b): Substitutions (50 points)
 
-Implement a function to lookup what a type variable maps to in a substitution:
+Recall from the description above that a *substitution* maps type variables to types.  For example, a substitution that maps the type variable `a` to the type `Int`, maps the type variable `b` to the type `Int -> [Int]`, and maps the type variable `c` to the type `d` (where `d` is itself a type variable), is represented as:
+
+```haskell
+[("a", TInt), ("b", TInt :=> TList TInt), ("c", TVar "d")]
+```
+
+Implement a function to look up what a type variable maps to in a substitution:
 
 ```haskell
 lookupTVar :: TVar -> Subst -> Type
 ```
 and a function to remove the mapping for a given type variable from a substitution
-(recall that all variables in a substitution are supposed to be unique):
+(recall that all type variables in a substitution are supposed to be unique):
 
 ```haskell
 removeTVar :: TVar -> Subst -> Subst
@@ -246,42 +290,68 @@ a
 Next, use `lookupTVar` and `removeTVar` to write
 two functions that *apply a substitution*
 to a type and to a poly-type
-(both named `apply`):
+(both named `apply`), and return the resulting type.  Applying a substitution to a type means replacing any *free* type variables in the type with whatever the substitution maps them to.  You should take care to leave *bound* type variables alone.  For example, if you're applying the substitution `[("a",TInt)]` to the type `forall a . [a]`, then the resulting type is still `forall a . [a]`.
 
 ```haskell
 instance Substitutable Type where
+  apply :: Subst -> Type -> Type
   apply sub t         = error "TBD: ..."
 
 instance Substitutable Poly where
+  apply :: Subst -> Poly -> Poly
   apply sub p         = error "TBD: ..."
 ```
 
-Once you have implemented this functionality and
-recompiled, you should get the following behavior:
+Once you have implemented this functionality, you should get the following behavior:
 
 ```haskell
->>> apply [("a",TInt)] (list "a")
+ghci> apply [("a",TInt)] (list "a")
 [Int]
 
->>> apply [("a",TInt)] (forall "a" $ list "a")
+ghci> apply [("a",TInt)] (list "b")
+[b]
+
+ghci> apply [("a",list TInt), ("b", TInt)] ("b" :=> "a")
+(Int) -> [Int]
+
+ghci> apply [("a",TInt)] (forall "a" (list "a"))
 forall a . [a]
+
+ghci> apply [("b", TInt)] (forall "a" ("a" :=> "b"))
+forall a . (a) -> Int
 ```
 
-Finally, use `apply` to implement the function `extendSubst`,
-which extends a substitution with a new type assignment:
+<details>
+  <summary>Hint</summary>
+
+Use `removeTVar` to deal with bound type variables in the implementation of `apply`.
+<details>
+
+Finally, use `apply` to implement the function `extendSubst :: Subst -> TVar -> Type -> Subst`,
+which extends a substitution with a new mapping from a type variable to a type.
+
+The behavior of `extendSubst` is rather subtle:
+* If the *existing* substitution contains a mapping for a given type variable, and the *type* you're adding contains free occurrences of that type variable, then `extendSubst` should replace those occurrences with whatever the existing substitution maps them to.  For example, if the current substitution is `[("a", Int)]` and you are adding a mapping from `b` to `[a]`, then the substitution becomes `[("b",[Int]),("a",Int)]` -- *not* `[("b",[a]),("a",Int)]`
+* If you are adding a mapping for a given type variable, and any types in the *existing* substitution contain occurrences of that type variable, then `extendSubst` should replace those occurrences with whatever the new mapping says they should be.  For example, if the current substitution is `[("a", [b]]` and you are adding a mapping from `b` to `Bool`, then the substitution becomes `[("b",Bool),("a",[Bool])]` -- *not* `[("b",Bool),("a",[b])]`.
+
+When you are done, you should get the following behavior:
 
 ```haskell
-extendSubst :: Subst -> TVar -> Type -> Subst
-```
-When you are done you should get the following behavior:
-
-```haskell
->>> extendSubst [("a", TInt)] "b" TBool
+ghci> extendSubst [("a", TInt)] "b" TBool
 [("b",Bool), ("a",Int)]
 
->>> extendSubst [("a", list "b")] "b" TBool
+ghci> extendSubst [("a", TInt)] "b" (list "a")
+[("b",[Int]),("a",Int)]
+
+ghci> extendSubst [("a", list "b")] "b" TBool
 [("b",Bool), ("a",[Bool])]
 ```
+
+<details>
+  <summary>Hint</summary>
+
+Your implementation of `extendSubst` should call `apply` twice.
+<details>
 
 ## Part 2: Unification (50 points)
 

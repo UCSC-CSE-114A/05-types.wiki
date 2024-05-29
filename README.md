@@ -325,7 +325,7 @@ forall a . (a) -> Int
   <summary>Hint</summary>
 
 Use `removeTVar` to deal with bound type variables in the implementation of `apply`.
-<details>
+</details>
 
 Finally, use `apply` to implement the function `extendSubst :: Subst -> TVar -> Type -> Subst`,
 which extends a substitution with a new mapping from a type variable to a type.
@@ -351,7 +351,7 @@ ghci> extendSubst [("a", list "b")] "b" TBool
   <summary>Hint</summary>
 
 Your implementation of `extendSubst` should call `apply` twice.
-<details>
+</details>
 
 ## Part 2: Unification (50 points)
 

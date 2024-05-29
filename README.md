@@ -1,6 +1,6 @@
 # Assignment 5: Type Inference and Constraint Solving (240 points)
 
-In [Assignment 4](https://github.com/UCSC-CSE-114A/04-nano/wiki/README), you wrote an *interpreter* for the Nano programming languages, which resembles a (very, very small) cousin of Haskell. This interpreter lets you *execute* Nano programs and see what their results are.
+In [Assignment 4](https://github.com/UCSC-CSE-114A/04-nano/wiki/README), you wrote an *interpreter* for the Nano programming language, which resembles a (very, very small) cousin of Haskell. This interpreter lets you *execute* Nano programs and see what their results are.
 
 However, some Nano programs don't really make sense: for example, what should a program like `3 && True`, or `(\x -> x) && False`, or `3 + head` mean? Should these programs even *have* a meaning? In fact, our Nano interpreter will throw an error for them. Wouldn't it be great if we could tell if a Nano program was going to fail *before* we ran it?
 

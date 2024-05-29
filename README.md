@@ -1,4 +1,4 @@
-# Assignment 5: Type Inference and Constraint Solving (160 points)
+# Assignment 5: Type Inference and Constraint Solving (240 points)
 
 In [Assignment 4](https://github.com/UCSC-CSE-114A/04-nano/wiki/README), you wrote an *interpreter* for the Nano programming language, which resembles a (very, very small) cousin of Haskell. This interpreter lets you *execute* Nano programs and see what their results are.
 
@@ -8,7 +8,7 @@ By now, you will have seen Haskell report *type errors* for this kind of situati
 
 In this assignment, you will implement a type checker for Nano, just like the `:t` command in GHCi. If a program fails to type-check, you will be able to identify the error (e.g., if your program tried to add `3` and `False`); and if a program *does* type-check, you will be able to say what its type actually is.
 
-As a bonus, your checker is designed in such a way that it can support *type polymorphism*, so that generic functions like `\x -> x` and `map` can be defined without having to write down specialized copies for every type of data you want to invoke them on.  (However, that part of the assignment will be optional.)
+As a bonus, your checker is designed in such a way that it can support *type polymorphism*, so that generic functions like `\x -> x` and `map` can be defined without having to write down specialized copies for every type of data you want to invoke them on.
 
 **Note:** Start early! Type inference has many subtle points that can take a while to get right.
 
@@ -455,13 +455,15 @@ Here are some hints on how to implement the trickiest parts of `unify`:
   3. Unify both `resultType`s.
 </details>
 
-## Part 3: Type Inference (40 points)
+## Part 3: Type Inference (120 points)
 
 Now we have everything in place to implement type inference!
 
+**We'll extend this part of the README with more information soon.**
+
 ### Problem 3(a): Mono-types (20 points)
 
-Let's first consider the fragment of the language without:
+Let's first consider the fragment of the Nano language without:
 
   * binary operators
   * conditionals
@@ -469,15 +471,14 @@ Let's first consider the fragment of the language without:
   * recursion
   * lists
 
-Implement the function `infer` for this fragment.
-This function takes arguments `st`, `gamma`, and `e`.  It attempts to infer the type of `e` in type environment `gamma`
-given that the current state is `st`.
+Implement the function `infer :: InferState -> TypeEnv -> Expr -> (InferState, Type)` for this fragment.
+
+The `infer` function takes arguments `st` (an `InferState`), `gamma` (a `TypeEnv`), and `e` (an `Expr`).  It attempts to infer the type of `e` in type environment `gamma` given that the current state is `st`.
 If `e` imposes constraints on the types of its sub-expressions,
 `infer` calls `unify` to enforce these constraints.
-If all unification steps succeed, `infer` returns the inferred type of `e` and a new state
-(possibly extended with new type assignments generated during unification).
+If all unification steps succeed, `infer` returns a tuple of the `InferState` (possibly extended with new type assignments generated during unification) and the inferred type of `e`.
 
-In this part, you can assume that the type environment maps all variables to mono-types, i.e., `Mono t`.
+For this part of the assignment, you can assume that the type environment maps all variables to mono-types, i.e., `Mono t`.
 
 In particular, you should observe the following behavior:
 
@@ -495,35 +496,22 @@ ghci> typeOfString "(\\x -> x + 1) True"
 *** Exception: Error {errMsg = "type error: cannot unify Int and Bool"}
 ```
 
-### Problem 3(b): Built-in functions (20 points)
+### Problem 3(b): Polymorphism (50 points)
 
-Instead of implementing separate type inference for binary operators, conditionals, and lists,
-we decided to represent them as **built-in functions**
-and reuse the type inference for variables and function application.
+In this part of the assignment, you will add support for polymorphism.
 
-Fill in the types of built-in functions inside `preludeTypes`
-(we have pre-filled the one for `+`).
-Remember that you are not allowed to use `a0, a1, ...` as bound type variables,
-since those are reserved for use as free type variables by the algorithm.
-
-### Problem 3(c): Polymorphism (optional challenge; no points)
-
-In this part of the assignment, you will add support for polymorphism.  It's tricky, so we've made it entirely *optional*.
-
-  * In this version, variables in the type environment can have polymorphic types, like `forall a . a -> a`.
+  * Variables in the type environment can now have polymorphic types, like `forall a . a -> a`.
 
   * Whenever we use a variable, we have to **instantiate** its poly-type,
-    i.e. replace all bound type variable with *fresh free type variables*.
+    i.e., replace all bound type variables with *fresh free type variables*.
 
-  * Whenever we define a variable using a `let`,
+  * Whenever we define a variable using a `let`-expression,
     we have to **generalize** its type into a poly-type.
 
-First implement the function `generalize gamma t` that generalizes `t` into a poly-type,
-i.e., binds all its type variables that are *not free* in `gamma` with a `Forall`:
+First implement the function `generalize :: TypeEnv -> Type -> Poly`.
 
-```haskell
-generalize :: TypeEnv -> Type -> Poly
-```
+`generalize gamma t` generalizes the type `t` into a poly-type,
+i.e., binds all its type variables that are *not free* in `gamma` with a `Forall`:
 
 When you are done, you should observe the following behavior:
 
@@ -535,17 +523,15 @@ ghci> generalize [("x", Mono "a")] ("a" :=> "a")
 (a) -> a
 ```
 
-Next implement the function `instantiate n s` that instantiates a poly-type `s`
+Next, implement the function `instantiate :: Int -> Poly -> (Int, Type)`.
+
+`instantiate n s` instantiates a poly-type `s`
 by replacing its bound type variables with fresh type variables.
 Here `n` is the index of the first unused fresh type variable.
 
-```haskell
-instantiate :: Int -> Poly -> (Int, Type)
-```
-
 **Assumption:**
-In `instantiate n s`, you can assume that bound type variables in `s`
-cannot clash with `ai` where `i >= n`.
+In the implementation of `instantiate n s`, you can assume that bound type variables in `s`
+cannot clash with the type variables `ai` where `i >= n`.
 Remember to *guarantee* this property whenever you construct your own polymorphic types.
 
 When you are done you should observe the following behavior:
@@ -566,7 +552,17 @@ ghci> typeOfString "let id = \\x -> x in let y = id 5 in id (\\z -> z + y)"
 (Int) -> Int
 ```
 
-In this example, the 
-### Problem 3(d): Recursion (optional challenge; no points)
+### Problem 3(c): Built-in functions (20 points)
+
+Instead of implementing separate type inference for binary operators, conditionals, and lists,
+we decided to represent them as **built-in functions**
+and reuse the type inference for variables and function application.
+
+Fill in the types of built-in functions inside `preludeTypes`
+(we have pre-filled the one for `+`).
+Remember that you are not allowed to use `a0, a1, ...` as bound type variables,
+since those are reserved for use as free type variables by the algorithm.
+
+### Problem 3(d): Recursion (30 points)
 
 Modify your implementation of `infer` to support recursive function definitions.  Once you are done, all the provided tests should pass.

@@ -1,4 +1,4 @@
-# Assignment 5: Type Inference and Constraint Solving (240 points)
+# Assignment 5: Type Inference and Constraint Solving (200 points)
 
 In [Assignment 4](https://github.com/UCSC-CSE-114A/04-nano/wiki/README), you wrote an *interpreter* for the Nano programming language, which resembles a (very, very small) cousin of Haskell. This interpreter lets you *execute* Nano programs and see what their results are.
 
@@ -455,11 +455,9 @@ Here are some hints on how to implement the trickiest parts of `unify`:
   3. Unify both `resultType`s.
 </details>
 
-## Part 3: Type Inference (120 points)
+## Part 3: Type Inference (90 points)
 
 Now we have everything in place to implement type inference!
-
-**We'll extend this part of the README with more information soon.**
 
 ### Problem 3(a): Mono-types (20 points)
 
@@ -496,7 +494,7 @@ ghci> typeOfString "(\\x -> x + 1) True"
 *** Exception: Error {errMsg = "type error: cannot unify Int and Bool"}
 ```
 
-### Problem 3(b): Polymorphism (50 points)
+### Problem 3(b): Polymorphism (20 points)
 
 In this part of the assignment, you will add support for polymorphism.
 
@@ -523,18 +521,9 @@ ghci> generalize [("x", Mono "a")] ("a" :=> "a")
 (a) -> a
 ```
 
-Next, implement the function `instantiate :: Int -> Poly -> (Int, Type)`.
-
-`instantiate n s` instantiates a poly-type `s`
+We've provided for you an implementation of the function `instantiate :: Int -> Poly -> (Int, Type)`, which is the opposite of `generalize`: `instantiate n s` instantiates a poly-type `s`
 by replacing its bound type variables with fresh type variables.
-Here `n` is the index of the first unused fresh type variable.
-
-**Assumption:**
-In the implementation of `instantiate n s`, you can assume that bound type variables in `s`
-cannot clash with the type variables `ai` where `i >= n`.
-Remember to *guarantee* this property whenever you construct your own polymorphic types.
-
-When you are done you should observe the following behavior:
+Here, `n` is the index of the first unused fresh type variable.
 
 ```haskell
 ghci> instantiate 0 (Forall "a" (Forall "b" (Mono ("a" :=> "b"))))
@@ -544,13 +533,18 @@ ghci> instantiate 0 (Forall "a" (Forall "b" (Mono ("a" :=> "b"))))
 Finally, modify your implementation of `infer` to support polymorphism, using `generalize` and `instantiate`.
 
 When you are done, your implementation should be able to
-type-check the following example, in which the same function (the identity function, `\x -> x`) is used in two different places, on arguments of different types:
-
+type-check the following example, in which the same function (the identity function, `id`) is used in two different places, on arguments of different types:
 
 ```haskell
 ghci> typeOfString "let id = \\x -> x in let y = id 5 in id (\\z -> z + y)"
 (Int) -> Int
 ```
+
+<details>
+  <summary>Hint</summary>
+
+You'll need to use `instantiate` in just one place: when you look up the type of a variable in a type environment (which will happen in the `EVar` case of `infer`).  You'll also need to use `generalize` in just one place: when inferring the type of a `let`-bound variable, you'll want to generalize it (so that it can be later instantiated in different ways).  Without generalization, the above example that applies the function `id` to arguments of different types will fail to type-check.
+</details>
 
 ### Problem 3(c): Built-in functions (20 points)
 

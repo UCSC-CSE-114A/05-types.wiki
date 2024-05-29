@@ -1,4 +1,4 @@
-# Assignment 5: Type Inference and Constraint Solving (240 points)
+# Assignment 5: Type Inference and Constraint Solving (160 points)
 
 In [Assignment 4](https://github.com/UCSC-CSE-114A/04-nano/wiki/README), you wrote an *interpreter* for the Nano programming language, which resembles a (very, very small) cousin of Haskell. This interpreter lets you *execute* Nano programs and see what their results are.
 
@@ -355,12 +355,17 @@ Your implementation of `extendSubst` should call `apply` twice.
 
 ## Part 2: Unification (50 points)
 
-*Unification* is a crucial part of type inference.
+*Unification* is a crucial part of type inference.  Unification means coming up with a *substitution* that makes two types the "same".
+
+For instance, consider the types `a -> Int` and `Bool -> b`.  To make these types the same, the type variable `a` should be replaced with `Bool`, and the type variable `b` should be replaced with `Int`.  Therefore, the substitution `[(a, Bool), (b, Int)]` is a *unifier* for these two type.
+
+Of course, some types can't be unified.  For example, there is no substitution that is a unifier for the types `Int` and `Bool`.  More interestingly, there is no substitution that is a unifier for the types `a` and `[a]`.  Therefore, some attempts at unification will *fail*.
+
 In a nutshell, the type inference algorithm that we'll implement works by:
 
   * recursively traversing the program, assembling expression types from the types of their sub-expressions;
   * when some type is not yet known, it picks a **fresh type variable** to represent this type;
-  * whenever two types must be the same, the algorithm tries to **unify** them and figure out what these type variables actually stand for.
+  * whenever two types must be the same, the algorithm tries to **unify** them and figure out what these type variables actually stand for.  If unification fails, then type inference fails.
 
 A *fresh type variable* is a type variable that is distinct from all type variables the algorithm has generated before.
 Our implementation will name the fresh type variables `a0, a1, ...`.
@@ -378,11 +383,11 @@ An `InferState` is a Haskell *record*, which we haven't seen before.  A record i
 It remembers how many fresh type variables the algorithm has generated so far,
 alongside the "current substitution".
 
+The provided code defines `initInferState` for you, which contains an empty substitution and a `stCnt` of 0.
+
 ### Problem 2(a): Unification for type variables (20 points)
 
-Implement a function `unifyTVar :: InferState -> TId -> Type -> InferState`.
-
-`unifyTVar st a t` tries to unify a type variable `a` with a type `t`.
+Implement a function `unifyTVar :: InferState -> TId -> Type -> InferState`.  `unifyTVar` takes an `InferState` (containing a substitution) `st`, a type variable `a`, and a type `t`, and tries to produce a new `InferState` (containing an updated substitution that is a unifier for `a` and `t`.  
 If it succeeds, it records the new type assignment by extending the state `st`.
 If it fails, it throws an exception.
 
@@ -393,7 +398,7 @@ In the implementation of `unifyTVar`, you can *assume* that `a` does not appear 
 (i.e., among the type variables it maps);
 remember that code that *uses* `unifyTVar` should *guarantee* this property.
 
-When you are done, you should get the following behavior:
+When you are done, you should get the following behavior (recall that `initInferState` contains an empty substitution):
 
 ```haskell
 ghci> stSub (unifyTVar initInferState "a" (list "b"))
@@ -406,38 +411,51 @@ ghci> stSub (unifyTVar initInferState "a" (list "a"))
 *** Exception: Error {errMsg = "type error: cannot unify a and [a] (occurs check)"}
 ```
 
+<details>
+  <summary>Hint</summary>
+
+The implementation of `unifyTVar` is quite simple.  There are three cases to handle:
+* Unifying a type variable with itself (for instance, unifying `a` with `a`) succeeds, and doesn't change the existing substitution.
+* Attempting to unify a type variable with a type containing a free occurrence of that type variable somewhere in its structure (for instance, unifying `a` with `[a]`, or unifying `a` with `a -> Int`) fails, and is known as the "occurs check", so you should throw an exception.  To get an exception like the one above, you could use `throw (Error ("type error: cannot unify " ++ a ++ " and " ++ show t ++ " (occurs check)"))` (but any error message containing the string `"type error"` will pass tests).
+* Unifying a type variable with a type *not* containing a free occurrence of that type variable succeeds, and you should use `extendState`.
+</details>
+
 ### Problem 2(b): Unification for types (30 points)
 
-Implement a function `unify st t1 t2`
-that tries to unify the types `t1` and `t2`.
-If it succeeds, it records the new type assignment by extending the state `st`.
-If it fails, it throws an exception.
-
-```haskell
-unify :: InferState -> Type -> Type -> InferState
-```
+With `unifyTVar` done, you can now implement a function `unify :: InferState -> Type -> Type -> InferState`.  `unify` takes an `InferState` containing a substitution, and two types `t1` and `t2`.  It tries to unify `t1` and `t2`, extending the substitution as needed to unify them, or fails and throws an exception.
 
 **Assumption:**
 In the implementation of `unify`, you can *assume* that any type variables in `t1` and `t2` do not appear in the domain of `stSub st`;
 remember that code that *uses* `unify` should *guarantee* this property.
 
-When you are done you should get the following behavior:
+When you are done, you should get the following behavior:
 
 ```haskell
-ghci> stSub $ unify initInferState TInt TInt
+ghci> stSub (unify initInferState TInt TInt)
 []
 
-ghci> stSub $ unify initInferState TInt TBool
+ghci> stSub (unify initInferState TInt TBool)
 *** Exception: Error {errMsg = "type error: cannot unify Int and Bool"}
 
-ghci> stSub $ unify initInferState ("a" :=> TInt) (TBool :=> "b")
+ghci> stSub (unify initInferState ("a" :=> TInt) (TBool :=> "b"))
 [("b",Int),("a",Bool)]
 
-ghci> stSub $ unify initInferState (list "a") (list $ list "a")
+ghci> stSub (unify initInferState (list "a") (list (list "a")))
 *** Exception: Error {errMsg = "type error: cannot unify a and [a] (occurs check)"}
 ```
 
-## Part 3: Type Inference (120 points)
+<details>
+  <summary>Hint</summary>
+
+Here are some hints on how to implement the trickiest parts of `unify`:
+* When either `Type` argument is a `TVar`, then delegate to `unifyTVar`.
+* The trickiest case is when both `Type` arguments are functions, e.g., `argType :=> resultType`.  In this situation, you should:
+  1. Unify both `argType`s.
+  2. Propagate the newfound substitutions onto the `resultType`s. You should already know what function does this.
+  3. Unify both `resultType`s.
+</details>
+
+## Part 3: Type Inference (40 points)
 
 Now we have everything in place to implement type inference!
 
@@ -447,7 +465,7 @@ Let's first consider the fragment of the language without:
 
   * binary operators
   * conditionals
-  * let polymorphism
+  * polymorphism
   * recursion
   * lists
 
@@ -477,9 +495,20 @@ ghci> typeOfString "(\\x -> x + 1) True"
 *** Exception: Error {errMsg = "type error: cannot unify Int and Bool"}
 ```
 
-### Problem 3(b): Polymorphism (50 points)
+### Problem 3(b): Built-in functions (20 points)
 
-Now let's add support for polymorphism!
+Instead of implementing separate type inference for binary operators, conditionals, and lists,
+we decided to represent them as **built-in functions**
+and reuse the type inference for variables and function application.
+
+Fill in the types of built-in functions inside `preludeTypes`
+(we have pre-filled the one for `+`).
+Remember that you are not allowed to use `a0, a1, ...` as bound type variables,
+since those are reserved for use as free type variables by the algorithm.
+
+### Problem 3(c): Polymorphism (optional challenge; no points)
+
+In this part of the assignment, you will add support for polymorphism.  It's tricky, so we've made it entirely *optional*.
 
   * In this version, variables in the type environment can have polymorphic types, like `forall a . a -> a`.
 
@@ -490,13 +519,13 @@ Now let's add support for polymorphism!
     we have to **generalize** its type into a poly-type.
 
 First implement the function `generalize gamma t` that generalizes `t` into a poly-type,
-i.e. binds all its type variables that are *not free* in `gamma` with a `Forall`:
+i.e., binds all its type variables that are *not free* in `gamma` with a `Forall`:
 
 ```haskell
 generalize :: TypeEnv -> Type -> Poly
 ```
 
-When you are done you should observe the following behavior:
+When you are done, you should observe the following behavior:
 
 ```haskell
 ghci> generalize [] ("a" :=> "a")
@@ -526,28 +555,18 @@ ghci> instantiate 0 (Forall "a" (Forall "b" (Mono ("a" :=> "b"))))
 (2,(a0) -> a1)
 ```
 
-Finally, modify the function `infer` to support polymorphism.
+Finally, modify your implementation of `infer` to support polymorphism, using `generalize` and `instantiate`.
 
 When you are done, your implementation should be able to
-type-check the "double identity" example from the lecture:
+type-check the following example, in which the same function (the identity function, `\x -> x`) is used in two different places, on arguments of different types:
+
 
 ```haskell
 ghci> typeOfString "let id = \\x -> x in let y = id 5 in id (\\z -> z + y)"
 (Int) -> Int
 ```
 
-### Problem 3(c): Built-in functions (20 points)
+In this example, the 
+### Problem 3(d): Recursion (optional challenge; no points)
 
-Instead of implementing separate type inference for binary operators, conditionals, and list,
-we decided to represent them as **built-in functions**
-and reuse the type inference for variables and function application.
-
-Fill in the types of built-in functions inside `preludeTypes`
-(we have pre-filled the one for `+`).
-Remember that you are not allowed to use `a0, a1, ...` as bound type variables,
-since those are reserved for use as free type variables by the algorithm.
-
-### Problem 3(d): Recursion (30 points)
-
-Modify your implementation of `infer` to support recursive function definitions.
-Once you are done, all tests should pass.
+Modify your implementation of `infer` to support recursive function definitions.  Once you are done, all the provided tests should pass.

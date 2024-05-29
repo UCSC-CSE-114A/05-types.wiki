@@ -174,8 +174,8 @@ For example, a substitution that maps the type variable `a` to the type `Int`, m
 [("a", TInt), ("b", TInt :=> TList TInt), ("c", TVar "d")]
 ```
 
-Throughout the assignment, make sure that the keys (type variables) in a substitution are *unique*. 
-You also get to *assume* this property when you implement operations on substitutions.
+When you implement operations on substitutions, you can *assume* that the keys (type variables) in a substitution are *unique*.
+Conversely, in code that *uses* operations on substitutions, you should *guarantee* that this is the case.
 
 ## Part 1: Warm-up (70 points)
 
@@ -355,8 +355,8 @@ Your implementation of `extendSubst` should call `apply` twice.
 
 ## Part 2: Unification (50 points)
 
-Unification is a crucial part of type inference.
-In a nutshell, the inference algorithm works by:
+*Unification* is a crucial part of type inference.
+In a nutshell, the type inference algorithm that we'll implement works by:
 
   * recursively traversing the program, assembling expression types from the types of their sub-expressions;
   * when some type is not yet known, it picks a **fresh type variable** to represent this type;
@@ -365,7 +365,7 @@ In a nutshell, the inference algorithm works by:
 A *fresh type variable* is a type variable that is distinct from all type variables the algorithm has generated before.
 Our implementation will name the fresh type variables `a0, a1, ...`.
 In order to remember the index of the first unused fresh variable,
-we introduce a new datatype:
+we introduce a new data type called `InferState`:
 
 ```haskell
 data InferState = InferState {
@@ -374,38 +374,35 @@ data InferState = InferState {
 }
 ```
 
-which represents the "current state" of the unification and inference algorithms.
+An `InferState` is a Haskell *record*, which we haven't seen before.  A record is like a tuple, but its fields have *names*.  An `InferState` has two named fields: `stSub`, which represents the current substitution, and `stCnt`, which represents the number of fresh type variables represented so far.  It represents the "current state" of the unification and inference algorithms.
 It remembers how many fresh type variables the algorithm has generated so far,
 alongside the "current substitution".
 
 ### Problem 2(a): Unification for type variables (20 points)
 
-Implement a function `unifyTVar st a t`
-that tries to unify a type variable `a` with a type `t`.
+Implement a function `unifyTVar :: InferState -> TId -> Type -> InferState`.
+
+`unifyTVar st a t` tries to unify a type variable `a` with a type `t`.
 If it succeeds, it records the new type assignment by extending the state `st`.
 If it fails, it throws an exception.
 
-```haskell
-unifyTVar :: InferState -> TVar -> Type -> InferState
-```
-
-You can use a helper function `extendState` to extend a substitution inside a state.
+You can use the provided helper function `extendState` to extend a substitution inside a state.
 
 **Assumption:**
-You can *assume* that `a` does not appear in the *domain* of `stSub st`
-(i.e. among the type variables it maps);
-remember to *guarantee* this property whenever you call `unifyTVar`.
+In the implementation of `unifyTVar`, you can *assume* that `a` does not appear in the *domain* of `stSub st`
+(i.e., among the type variables it maps);
+remember that code that *uses* `unifyTVar` should *guarantee* this property.
 
-When you are done you should get the following behavior:
+When you are done, you should get the following behavior:
 
 ```haskell
-ghci> stSub $ unifyTVar initInferState "a" (list "b")
+ghci> stSub (unifyTVar initInferState "a" (list "b"))
 [("a",[b])]
 
-ghci> stSub $ unifyTVar initInferState "a" "a"
+ghci> stSub (unifyTVar initInferState "a" "a")
 []
 
-ghci> stSub $ unifyTVar initInferState "a" (list "a")
+ghci> stSub (unifyTVar initInferState "a" (list "a"))
 *** Exception: Error {errMsg = "type error: cannot unify a and [a] (occurs check)"}
 ```
 
@@ -421,8 +418,8 @@ unify :: InferState -> Type -> Type -> InferState
 ```
 
 **Assumption:**
-You can *assume* that any type variables in `t1` and `t2` do not appear in the domain of `stSub st`;
-remember to *guarantee* this property whenever you call `unify`.
+In the implementation of `unify`, you can *assume* that any type variables in `t1` and `t2` do not appear in the domain of `stSub st`;
+remember that code that *uses* `unify` should *guarantee* this property.
 
 When you are done you should get the following behavior:
 
@@ -462,7 +459,7 @@ If `e` imposes constraints on the types of its sub-expressions,
 If all unification steps succeed, `infer` returns the inferred type of `e` and a new state
 (possibly extended with new type assignments generated during unification).
 
-In this part, you can assume that the type environment maps all variables to mono-types, i.e. `Mono t`.
+In this part, you can assume that the type environment maps all variables to mono-types, i.e., `Mono t`.
 
 In particular, you should observe the following behavior:
 

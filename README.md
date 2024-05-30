@@ -74,7 +74,7 @@ f []     = ...
 f (x:xs) = ...
 ```
 
-Most problems require relatively little code ranging from 2 to 10 lines. Some functions, particularly `unify` and `check`, will have many clauses due to pattern matching; then each clause should individually require relatively little code. If any clause requires more than that, you can be sure that you need to rethink your solution.
+Most problems require relatively little code ranging from 2 to 10 lines. Some functions, particularly `unify` and `infer`, will have many clauses due to pattern matching; then each clause should individually require relatively little code. If any clause requires more than that, you can be sure that you need to rethink your solution.
 
 ## Checking your Solutions
 
@@ -450,9 +450,9 @@ ghci> stSub (unify initInferState (list "a") (list (list "a")))
 Here are some hints on how to implement the trickiest parts of `unify`:
 * When either `Type` argument is a `TVar`, then delegate to `unifyTVar`.
 * The trickiest case is when both `Type` arguments are functions, e.g., `argType :=> resultType`.  In this situation, you should:
-  1. Unify both `argType`s.
-  2. Propagate the newfound substitutions onto the `resultType`s. You should already know what function does this.
-  3. Unify both `resultType`s.
+  1. Unify the `argType`s.
+  2. Apply the newfound substitution to the `resultType`s. You should already know what function does this.
+  3. Unify the `resultType`s.
 </details>
 
 ## Part 3: Type Inference (90 points)

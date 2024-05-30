@@ -213,9 +213,10 @@ As always, you are allowed (and encouraged) to replace `freeTVars t` and `freeTV
 
 <details>
   <summary>Hint</summary>
+
 Throughout this assignment, you are allowed to use any library functions,
 as long as you don't add new `import` statements.
-In particular, some useful functions from the `List` library include `union` and `delete` (look them up on [Hoogle](https://hoogle.haskell.org/)).  Also, keep in mind that the `List` library is imported *qualified*:
+In particular, some useful functions from the `List` library include `union` and `delete` (look them up on [Hoogle](https://hoogle.haskell.org)).  Also, keep in mind that the `List` library is imported *qualified*:
 
 ```haskell
 import qualified Data.List as L

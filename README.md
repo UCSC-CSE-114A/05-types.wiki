@@ -218,7 +218,7 @@ As always, you are allowed (and encouraged) to replace `freeTVars t` and `freeTV
 For the `Type` instance of `freeTVars`, You should pattern-match against each of the constructors for the `Type` type: `TInt`, `TBool`, `:=>`, and so on.  Not all type constructors have free type variables.  For example, `TInt` doesn't.  In that case, you should return `[]`.
 
 The trickiest case is the `:=>` constructor; in that case, you'll need to make a couple of recursive calls to `freeTVars` and combine the results somehow, remembering to handle duplicates.
-<details>
+</details>
 
 <details>
   <summary>Hint</summary>

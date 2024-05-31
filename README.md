@@ -211,6 +211,21 @@ instance HasTVars Poly where
 
 As always, you are allowed (and encouraged) to replace `freeTVars t` and `freeTVars s` with multiple equations for different patterns.
 
+
+<details>
+  <summary>Hint</summary>
+
+For the `Type` instance of `freeTVars`, You should pattern-match against each of the constructors for the `Type` type: `TInt`, `TBool`, `:=>`, and so on.  Not all type constructors have free type variables.  For example, `TInt` doesn't.  In that case, you should return `[]`.
+
+The trickiest case is the `:=>` constructor; in that case, you'll need to make a couple of recursive calls to `freeTVars` and combine the results somehow, remembering to handle duplicates.
+<details>
+
+<details>
+  <summary>Hint</summary>
+
+For the `Poly` instance of `freeTVars`, You should pattern-match against each of the constructors for the `Poly` type.  Call `freeTVars` recursively as needed.  `forall`-bound variables aren't free, so remember to remove them!
+<details>
+
 <details>
   <summary>Hint</summary>
 
@@ -287,6 +302,19 @@ ghci> removeTVar "a" [("a", TInt)]
 ghci> removeTVar "a" [("b", TInt)]
 [("b",Int)]
 ```
+
+<details>
+  <summary>Hint</summary>
+
+A `Subst` is just a list. You know how to traverse these in Haskell. Hint: use recursion!
+</details>
+
+
+<details>
+  <summary>Hint</summary>
+
+In `removeTVar`, you're building a list that (potentially) leaves out an element from the original list.
+</details>
 
 Next, use `lookupTVar` and `removeTVar` to write
 two functions that *apply a substitution*
@@ -408,6 +436,12 @@ ghci> stSub (unifyTVar initInferState "a" (list "b"))
 ghci> stSub (unifyTVar initInferState "a" "a")
 []
 
+ghci> stSub (unifyTVar initInferState "a" (TInt :=> TBool))
+[("a",(Int) -> Bool)]
+
+ghci> stSub (unifyTVar initInferState "a" ("a" :=> TBool))
+*** Exception: Error {errMsg = "type error: cannot unify a and (a) -> Bool (occurs check)"}
+
 ghci> stSub (unifyTVar initInferState "a" (list "a"))
 *** Exception: Error {errMsg = "type error: cannot unify a and [a] (occurs check)"}
 ```
@@ -429,7 +463,7 @@ With `unifyTVar` done, you can now implement a function `unify :: InferState -> 
 In the implementation of `unify`, you can *assume* that any type variables in `t1` and `t2` do not appear in the domain of `stSub st`;
 remember that code that *uses* `unify` should *guarantee* this property.
 
-When you are done, you should get the following behavior:
+Here are some examples of how `unify` should behave:
 
 ```haskell
 ghci> stSub (unify initInferState TInt TInt)
@@ -438,17 +472,35 @@ ghci> stSub (unify initInferState TInt TInt)
 ghci> stSub (unify initInferState TInt TBool)
 *** Exception: Error {errMsg = "type error: cannot unify Int and Bool"}
 
+ghci> stSub (unify initInferState "a" "a")
+[]
+
+ghci> stSub (unify initInferState "a" "b")
+[("a",b)]
+
 ghci> stSub (unify initInferState ("a" :=> TInt) (TBool :=> "b"))
 [("b",Int),("a",Bool)]
 
 ghci> stSub (unify initInferState (list "a") (list (list "a")))
 *** Exception: Error {errMsg = "type error: cannot unify a and [a] (occurs check)"}
+
+ghci> stSub (unify initInferState (list "a" :=> "b") ("c" :=> TBool))
+[("b",Bool),("c",[a])]
+
+ghci> stSub (unify initInferState (list "a" :=> "b") (TInt :=> TBool))
+*** Exception: Error {errMsg = "type error: cannot unify [a] and Int"}
+
+ghci> stSub (unify initInferState ("a" :=> "b") (TInt :=> TBool))
+[("b",Bool),("a",Int)]
+
+ghci> stSub (unify initInferState ("a" :=> (TBool :=> "b")) ((TInt :=> "c") :=> ("d" :=> list "e")))
+[("b",[e]),("d",Bool),("a",(Int) -> c)]
 ```
 
 <details>
   <summary>Hint</summary>
-
 Here are some hints on how to implement the trickiest parts of `unify`:
+
 * When either `Type` argument is a `TVar`, then delegate to `unifyTVar`.
 * The trickiest case is when both `Type` arguments are functions, e.g., `argType :=> resultType`.  In this situation, you should:
   1. Unify the `argType`s.

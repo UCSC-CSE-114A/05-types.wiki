@@ -224,7 +224,7 @@ The trickiest case is the `:=>` constructor; in that case, you'll need to make a
   <summary>Hint</summary>
 
 For the `Poly` instance of `freeTVars`, You should pattern-match against each of the constructors for the `Poly` type.  Call `freeTVars` recursively as needed.  `forall`-bound variables aren't free, so remember to remove them!
-<details>
+</details>
 
 <details>
   <summary>Hint</summary>

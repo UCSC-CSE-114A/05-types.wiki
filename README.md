@@ -545,7 +545,39 @@ Int
 
 ghci> typeOfString "(\\x -> x + 1) True"
 *** Exception: Error {errMsg = "type error: cannot unify Int and Bool"}
+
+ghci> typeOfString "let x = 5 in x + 3"
+Int
 ```
+
+<details>
+  <summary>Hint</summary>
+
+There are six cases of `infer` that you'll need to implement: `EInt`, `EBool`, `EVar`, `ELam`, `EApp`, and `ELet`.
+
+* `EInt` and `EBool` should be easy.
+* `EVar` will require you to look up the type of a variable in the type environment, using `lookupVarType`.  The only tricky thing to deal with here is that a `TypeEnv` contains `Poly` types, and you just want a `Type`.  To pass test cases like those shown above (and all of the other test cases for 3(a)), you can write a simple helper function that takes a `Poly` and returns a `Type`.  In the `Mono` case, this function should return the inner value of type `Type`, and in the `Forall` case, you could throw an error or leave it as `undefined` for now.  (You'll need to revisit this decision when implementing part 3(b) and beyond, but for this part of the assignment, it's fine.)
+* For the `(ELam x body)` case, remember what the typing rule for lambda expressions looks like.  Your result type will be something of the shape `t1 :=> t2`.  You'll need to:
+1. Create a fresh type variable for the type of the function's argument, `x`.  (Remember to update the `InferState` to count this newly created type variable.)
+2. Extend the type environment with `x` and the newly created type variable.
+3. Infer the type of the function body in the extended type environment.
+4. Since step 3 may update the substitution, you'll need to *apply* the updated substitution to the argument type variable to get the final argument type.  (For example, consider a function like `\x -> x + 1`.  This function has type `Int -> Int`, but the only way that we know that the type of the argument `x` is `Int` is because of the constraint imposed by `+` in the body, which says that both of its arguments must be of type `Int`.  So this last step is crucial.  Without it, you'll end up inferring something like `(a0) -> Int` as the type of `\x -> x + 1`.  That's a sure sign that you've forgotten this last step.)
+* For the `(EApp e1 e2)` case, remember what the typing rule for application expressions looks like.  `e1` should be of function type, `e2` should be the same as the argument type of `e1`, and the type of the entire expression should be the same as the result type of `e1`.  You'll need to:
+1. Infer the type of `e1`, the function.
+2. Infer the type of `e2`, the argument (using the `InferState` that you got from step 1).
+3. Create a fresh type variable for the function's result type (which will be the type of the entire application expression).  (Remember to update the `InferState` to count this newly created type variable.)
+4. Unify the inferred type of `e1` with the function type that it ought to be (making use of the inferred type of `e2` and the type variable that you created).  This step will ensure that the specified argument is of the appropriate type to be called with the specified function.  If you leave out this step, then your type checker will not reject programs like `(\x -> x + 1) True` as ill-typed!
+5. Since the previous steps may update the substitution, you'll need to *apply* the updated substitution to the type variable you created to get the type of the entire application expression.  (For example, consider an application like `(\x -> True) 3`.  This expression has type `Bool`, but the only reason we know that is because of the constraint imposed by `True` in the body of the function.  If you leave out this step, the type that you infer for this expression will still be an uninstantiated type variable.
+* For the `(ELet x e1 e2)` case, remember what the typing rule for `let` expressions looks like.  You'll need to:
+1. Infer the type of `e1`.
+2. Create a fresh type variable for `x`'s type.  (Remember to update the `InferState` to count this newly created type variable.)
+3. Extend the type environment with the newly created type variable.
+4. Unify the inferred type of `e1` with the type of `x`.
+5. Since the previous steps may update the substitution, you'll need to *apply* the updated substitution to the type environment.
+6. Finally, infer the type of `e2` in the extended type environment, giving you the type of the entire `let` expression.
+</details>
+
+When you are finished with this part of the assignment, you should be passing tests `3atest1.hs` through `3atest4.hs`, and the above examples should also work.
 
 ### Problem 3(b): Polymorphism (20 points)
 
@@ -613,6 +645,14 @@ since those are reserved for use as free type variables by the algorithm.
 ### Problem 3(d): Recursion (30 points)
 
 Modify your implementation of `infer` to support recursive function definitions.  Once you are done, all the provided tests should pass.
+
+<details>
+  <summary>Hint</summary>
+
+  Recall how in Assignment 4, to support recursion, when evaluating a `let`-bound expression, we had to extend the environment to include the variable that the expression itself was bound to.  For example, to evaluate an expression like `let f = \n -> if n == 0 then 1 else n * f (n - 1) in f 5`, the subexpression `if n == 0 then 1 else n * f (n - 1)` needed to be evaluated in an extended environment that contained a binding for `f`.
+
+  For type inference, you'll need to do something similar.  In the `ELet x e1 e2` case of `infer`, when inferring the type of `e1`, you'll need to make sure to do so in an extended type environment that has a binding for `x`.  (You're probably already extending the type environment with a binding for `x` and using that extended type environment to infer the type of `e2`, but to support recursive functions, you'll need to also use the extended type environment to infer the type of `e1`, because `x` may occur in `e1`.)
+</details>
 
 ##  Development and Debugging Tips
 

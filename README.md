@@ -613,3 +613,66 @@ since those are reserved for use as free type variables by the algorithm.
 ### Problem 3(d): Recursion (30 points)
 
 Modify your implementation of `infer` to support recursive function definitions.  Once you are done, all the provided tests should pass.
+
+##  Development and Debugging Tips
+
+As with the previous assignments, you can use the `stack ghci` command to start the GHCi interpreter with your code loaded.  We very strongly recommend using GHCi to develop and debug your code.
+
+In GHCi, we recommend using the following provided functions to develop and debug your code as you work on the assignment:
+
+### `typeOfExpr`
+
+The `typeOfExpr` function takes an expression, represented as a Nano AST of type `Expr`, and infers the type of the expression, passing the `preludeTypes` type environment.
+
+```haskell
+ghci> typeOfExpr (EBin Plus (EInt 1) (EInt 2))
+Int
+```
+
+### `typeOfString`
+
+Since it would be annoying to always have to write out ASTs for Nano programs, there's also a `typeOfString` helper function that takes a string, parses it into a Nano expression, and then infers the type of the expression.
+
+For example, this will work once you correctly implement the `EBool` case of `infer`:
+
+```haskell
+ghci> typeOfString "True"
+Bool
+```
+
+Most Nano programs will exercise more parts of `infer`.  For example, adding two numbers requires the `EApp` case of `infer` to be implemented (since `1 + 2` is an `EBin` expression, and the `EBin` case, which is implemented for you, leverages the `EApp` case).
+
+Once you've implemented the `EApp` case, this will work:
+
+```haskell
+>>> typeOfString "1 + 2"
+Int
+```
+
+Once you've implemented `EApp` and `ELet`, this will work:
+
+```
+>>> typeOfString "let x = 1 in x + 2"
+Int
+```
+
+Note that backslashes (`\`) are escape characters in Haskell strings, so you need to escape them with another backslash to write lambda expressions. For example, the lambda expression `\x -> x + 1` should be written as `"\\x -> x + 1"`.
+
+Once you've implemented the `EApp` and `ELam` cases of `infer`, this should work:
+
+```haskell
+ghci> typeOfString "\\x -> x + 1"
+(Int) -> Int
+```
+
+### `typeOfFile`
+
+You can write your own Nano programs, save them in files, and call `typeOfFile` to type-check them.
+
+The `typeOfFile` function takes a file path, reads the file's contents as a string, parses the string into a Nano AST, and type-checks the AST using `infer`, passing the `preludeTypes` type environment. This function is useful for testing your code with files.
+
+```haskell
+>>> typeOfFile "tests/input/3atest1.hs"
+Bool
+```
+

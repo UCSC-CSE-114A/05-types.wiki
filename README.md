@@ -255,16 +255,16 @@ ghci> freeTVars (TVar "a")
 ghci> freeTVars (list (list "a"))
 ["a"]
 
-ghci> (TVar "a" :=> TVar "b")
+ghci> freeTVars (TVar "a" :=> TVar "b")
 ["a", "b"]
 
-ghci> (TVar "a" :=> TVar "a")
+ghci> freeTVars (TVar "a" :=> TVar "a")
 ["a"]
 
 ghci> freeTVars (forall "a" (TVar "a" :=> TVar "b"))
 ["b"]
 
-freeTVars (forall "a" (TVar "a" :=> TVar "a"))
+ghci> freeTVars (forall "a" (TVar "a" :=> TVar "a"))
 []
 ```
 

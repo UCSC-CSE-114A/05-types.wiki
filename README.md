@@ -12,52 +12,42 @@ As a bonus, your checker is designed in such a way that it can support *type pol
 
 **Note:** Start early! Type inference has many subtle points that can take a while to get right.
 
-## Environment and Setup
-
-To complete this assignment, you will need the following tools installed. You can either install these on your own system, or use the [CSE 114A Dev Container](https://github.com/UCSC-CSE-114A/cs114a-devcontainer), which has everything you need preinstalled.
-
-* Haskell's [Stack](https://docs.haskellstack.org/en/stable/) toolchain
-    - The Stack website has specific instructions for each operating system (e.g. Windows, MacOS).
-* The UCSC [autograder](https://github.com/edulinq/autograder-py) command-line interface
-    - This can be installed using `python3 -m pip install -U autograder-py`.
-    - You will need to have Python installed on your system to use the autograder client.
-
 ## Submission Instructions
 
-**This assignment may be done either individually, or as a team of two.** When you accept the assignment on GitHub Classroom, you'll be asked to create a team or join an existing team.  If you want to work individually, just create a new team for yourself (and name your team however you like).  If you want to work together with another student, then decide which person will create the team, and then have the other person join the newly created team.  Both of you will need to accept the assignment on GitHub Classroom, but the first person will create the team and the second person will join the team.  The team will then work together in a single repository. **Do not join someone's team without getting their permission first!**
+**This assignment may be done either individually, or as a team of two.**
+
+If you choose to work as a team of two, **both teammates will be expected to be able to understand and explain all of the submitted code**. So you need to work on all the problems collaboratively (e.g., Alice and Bob pair program on all problems), rather than splitting it up (e.g., Alice does problem 1, Bob does problem 2, ...). As a result, working on a team may actually be harder than working alone (e.g., if your teammate isn't great at communication and collaboration). We recommend working alone unless you have already identified a teammate who you know well and are confident that you can communicate and collaborate with well.
+
+When you accept the assignment on GitHub Classroom, you'll be asked to create a team or join an existing team.
+
+* If you want to work individually, just create a new team for yourself (and name your team however you like).
+* If you want to work together with another student, then decide which person will create the team, and then have the other person join the newly created team.  Both of you will need to accept the assignment on GitHub Classroom, but the first person will create the team and the second person will join the team.  The team will then work together in a single repository. **Do not join someone's team without getting their permission first!**
+
+Even if you work on a team, **each teammate still needs to individually submit the assignment to the autograder** and will individually receive a grade.
 
 When you are ready to submit your solutions to the autograder, follow these instructions step-by-step:
 
 1. You **must** create a file `INTEGRITY.md` at the top level of your assignment repository in which you give credit to all sources you used while working on the assignment. Thorough citation is the way to avoid running afoul of accusations of misconduct.
-    - So that you have an idea of the level of detail that is expected, there is an [example `INTEGRITY.md` file](https://ucsc-cse-114a.github.io/spring24/static_files/INTEGRITY.example.md) that you can reference.
+    - **If you work as a team, then your team's INTEGRITY.md file should include the names of both teammates, and should explain how you collaborated on all the assignment problems.**
+    - So that you have an idea of the level of detail that is expected, there is an [example `INTEGRITY.md` file](https://ucsc-cse-114a.github.io/winter25-02/static_files/INTEGRITY.example.md) that you can reference.
     - If you didn't reference any external sources, just say so in `INTEGRITY.md`.
-    - **If you work as a team, then your team's `INTEGRITY.md` file should include the names of both teammates, and should explain how you collaborated on all the assignment problems.**
-2. Commit your changes and push your Git repository. (You should be doing this regularly anyway!)
+2. Commit your changes and push your Git repository. (You should be doing this incrementally as you work on the assignment anyway.)
 3. Submit your solutions using the autograder client:
     ```shell
     python3 -m autograder.run.submit \
-        --user "YOUR UCSC EMAIL HERE" \
-        --pass "YOUR AUTOGRADER PASSWORD HERE" \
         INTEGRITY.md \
         src/Language/Nano/TypeCheck.hs
+        --user <email> \
+        --pass <password> \
+        --course <course>
     ```
-    This command will submit your code for evaluation and print out the autograding results.
-    - **WARNING:** The "autograder password" is not the same as your UCSC Blue or Gold password! You should have received an email from the autograder system near the start of the academic term; that's the password you should be using.
+    where `<email>` is your UCSC email address, `<password>` is your autograder password, and `<course>` is an identifier specific to this course and section, which you can find on the Canvas assignment description for this assignment.
 
-If you worked on a team, then **each teammate still needs to individually submit the assignment to the autograder** and will individually receive a grade.
+Running the `autograder.run.submit` command will submit your code to the autograder for evaluation and print out the results. Have patience -- it might take a minute or two to see output from the autograder. You can submit as many times as you like before the deadline, and only the last submission will be counted.
 
-**Important:** If you choose to work as a team of two, **both teammates will still be expected to understand and explain all of the team's submitted code**. So you need to **work on all the problems collaboratively (e.g., Alice and Bob pair program on all problems), rather than splitting it up** (e.g., Alice does problem 1 alone, Bob does problem 2 alone, ...). As a result, working on a team may actually be *harder* than working alone (e.g., if your teammate isn't great at communication and collaboration). We recommend working alone *unless* you have already identified a teammate who you know well and are confident that you can communicate and collaborate well with.
-
-You can submit as many times as you like before the deadline, and only the last submission will be counted.
-
-The autograder client has several other commands that you might find useful.
-* To see the results of your last submission, use `python3 -m autograder.run.peek` with the same `--user` and `--pass` parameters as above.
-* To see the results of all of your previous submissions, use `python3 -m autograder.run.history` with the same `--user` and `--pass` parameters as above.
-
-The [autograder client documentation](https://github.com/edulinq/autograder-py/blob/main/README.md#commands-for-students) has a fuller list of commands and their uses.
+The autograder client has other commands that you can use to interact with the autograder. In particular, you can run `python3 -m autograder.run.peek` to see the results of your last submission, and `python3 -m autograder.run.history` to see the results of all your submissions. Refer to the [autograder client documentation](https://github.com/edulinq/autograder-py/blob/main/README.md#commands-for-students) for more information.
 
 If you cannot get your implementation of a function to compile by the time you submit your solutions, leave the broken function defined as `error ...`, with your partial solution enclosed below as a comment. Since all of your solutions are are compiled together, a compile-time error with one solution would prevent **all** of them from being graded!
-
 
 ## Solving the Problems
 

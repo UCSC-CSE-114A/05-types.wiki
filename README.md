@@ -283,8 +283,8 @@ When you are done you should get the following behavior:
 ghci> lookupTVar "a" [("a", TInt)]
 Int
 
--- if the type variable isn't in the substitution,
--- lookupTVar should just return it as a type
+-- if the specified type variable isn't in the substitution,
+-- lookupTVar should just return it (as a type)
 ghci> lookupTVar "a" [("b", TInt)]
 a
 

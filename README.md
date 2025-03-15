@@ -36,7 +36,7 @@ When you are ready to submit your solutions to the autograder, follow these inst
     ```shell
     python3 -m autograder.run.submit \
         INTEGRITY.md \
-        src/Language/Nano/TypeCheck.hs
+        src/Language/Nano/TypeCheck.hs \
         --user <email> \
         --pass <password> \
         --course <course>

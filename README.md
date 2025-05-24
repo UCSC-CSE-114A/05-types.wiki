@@ -4,7 +4,7 @@ In [Assignment 4](https://github.com/UCSC-CSE-114A/04-nano/wiki/README), you wro
 
 However, some Nano programs don't really make sense: for example, what should a program like `3 && True`, or `(\x -> x) && False`, or `3 + head` mean? Should these programs even *have* a meaning? In fact, our Nano interpreter will throw an error for them. Wouldn't it be great if we could tell if a Nano program was going to fail *before* we ran it?
 
-By now, you will have seen Haskell report *type errors* for this kind of situation. For example, you can use the `:t` command in GHCi to ask what the type of any Haskell expression is -- *without actually evaluating the expression*. This is called type checking, and it's a form of *static analysis*: static, because it occurs before runtime, and analysis, because we are studying a program to obtain some information about it. Type checking can't catch *all* errors; but if your program is considered well-typed by the type checker, then you're *guaranteed* that it won't exhibit the kinds of errors that your *type system* is meant to catch.
+By now, you will have seen Haskell report *type errors* for this kind of situation. For example, you can use the `:t` command in GHCi to ask what the type of any Haskell expression is -- *without actually evaluating the expression*. This is called type checking, and it's a form of *static analysis*: static, because it occurs before the program is run, and analysis, because we are studying a program to obtain some information about it. Type checking can't catch *all* errors; but if your program is considered well-typed by the type checker, then you're *guaranteed* that it won't exhibit the specific kinds of errors that your *type system* is meant to catch.
 
 In this assignment, you will implement a type checker for Nano, just like the `:t` command in GHCi. If a program fails to type-check, you will be able to identify the error (e.g., if your program tried to add `3` and `False`); and if a program *does* type-check, you will be able to say what its type actually is.
 
@@ -29,7 +29,7 @@ When you are ready to submit your solutions to the autograder, follow these inst
 
 1. You **must** create a file `INTEGRITY.md` at the top level of your assignment repository in which you give credit to all sources you used while working on the assignment. Thorough citation is the way to avoid running afoul of accusations of misconduct.
     - **If you work as a team, then your team's INTEGRITY.md file should include the names of both teammates, and should explain how you collaborated on all the assignment problems.**
-    - So that you have an idea of the level of detail that is expected, there is an [example `INTEGRITY.md` file](https://ucsc-cse-114a.github.io/winter25-02/static_files/INTEGRITY.example.md) that you can reference.
+    - So that you have an idea of the level of detail that is expected, there is an [example `INTEGRITY.md` file](https://ucsc-cse-114a.github.io/spring25/static_files/INTEGRITY.example.md) that you can reference.
     - If you didn't reference any external sources, just say so in `INTEGRITY.md`.
 2. Commit your changes and push your Git repository. (You should be doing this incrementally as you work on the assignment anyway.)
 3. Submit your solutions using the autograder client:
@@ -559,14 +559,11 @@ There are six cases of `infer` that you'll need to implement: `EInt`, `EBool`, `
 2. Infer the type of `e2`, the argument (using the `InferState` that you got from step 1).
 3. Create a fresh type variable for the function's result type (which will be the type of the entire application expression).  (Remember to update the `InferState` to count this newly created type variable.)
 4. Unify the inferred type of `e1` with the function type that it ought to be (making use of the inferred type of `e2` and the type variable that you created).  This step will ensure that the specified argument is of the appropriate type to be called with the specified function.  If you leave out this step, then your type checker will not reject programs like `(\x -> x + 1) True` as ill-typed!
-5. Since the previous steps may update the substitution, you'll need to *apply* the updated substitution to the type variable you created to get the type of the entire application expression.  (For example, consider an application like `(\x -> True) 3`.  This expression has type `Bool`, but the only reason we know that is because of the constraint imposed by `True` in the body of the function.  If you leave out this step, the type that you infer for this expression will still be an uninstantiated type variable.
+5. Since the previous steps may update the substitution, you'll need to *apply* the updated substitution to the type variable you created to get the type of the entire application expression.  (To understand why this is important, consider a function like `(\x -> True) 3`.  This expression has type `Bool`, but the only reason we know that is because of the constraint imposed by `True` in the body of the function.  If you leave out this step, the type that you infer for this expression will still be an uninstantiated type variable.)
 * For the `(ELet x e1 e2)` case, remember what the typing rule for `let` expressions looks like.  You'll need to:
 1. Infer the type of `e1`.
-2. Create a fresh type variable for `x`'s type.  (Remember to update the `InferState` to count this newly created type variable.)
-3. Extend the type environment with the newly created type variable.
-4. Unify the inferred type of `e1` with the type of `x`.
-5. Since the previous steps may update the substitution, you'll need to *apply* the updated substitution to the type environment.
-6. Finally, infer the type of `e2` in the extended type environment, giving you the type of the entire `let` expression.
+2. Extend the type environment with `x` and the type you inferred for `e1`.
+3. Infer the type of `e2` in the extended type environment
 </details>
 
 When you are finished with this part of the assignment, you should be passing tests `3atest1.hs` through `3atest4.hs`, and the above examples should also work.
@@ -610,17 +607,19 @@ ghci> instantiate 0 (Forall "a" (Forall "b" (Mono ("a" :=> "b"))))
 Finally, modify your implementation of `infer` to support polymorphism, using `generalize` and `instantiate`.
 
 When you are done, your implementation should be able to
-type-check the following example, in which the same function (the identity function, `id`) is used in two different places, on arguments of different types:
+type-check the following example, in which the same function `f` is used in two places, with differently-typed arguments in different orders:
 
 ```haskell
-ghci> typeOfString "let id = \\x -> x in let y = id 5 in id (\\z -> z + y)"
-(Int) -> Int
+ghci> typeOfString "let f = \\x -> \\y -> x in let a1 = f True 3 in f 3 True"
+Int
 ```
 
 <details>
   <summary>Hint</summary>
 
-You'll need to use `instantiate` in just one place: when you look up the type of a variable in a type environment (which will happen in the `EVar` case of `infer`).  You'll also need to use `generalize` in just one place: when inferring the type of a `let`-bound variable, you'll want to generalize it (so that it can be later instantiated in different ways).  Without generalization, the above example that applies the function `id` to arguments of different types will fail to type-check.
+You'll need to use `instantiate` in just one place: when you look up the type of a variable in a type environment (which will happen in the `EVar` case of `infer`).
+
+You'll need to use `generalize` in just one place: in the `ELet` case of `infer`, after inferring the type of a `let`-bound variable, you'll want to generalize it *before* putting it into the type environment (so that it can be later instantiated in different ways).  Without generalization, the above example that applies the function `f` to differently-typed arguments in different orders will fail to type-check.
 </details>
 
 ### Problem 3(c): Built-in functions (20 points)
@@ -643,7 +642,9 @@ Modify your implementation of `infer` to support recursive function definitions.
 
   Recall how in Assignment 4, to support recursion, when evaluating a `let`-bound expression, we had to extend the environment to include the variable that the expression itself was bound to.  For example, to evaluate an expression like `let f = \n -> if n == 0 then 1 else n * f (n - 1) in f 5`, the subexpression `if n == 0 then 1 else n * f (n - 1)` needed to be evaluated in an extended environment that contained a binding for `f`.
 
-  For type inference, you'll need to do something similar.  In the `ELet x e1 e2` case of `infer`, when inferring the type of `e1`, you'll need to make sure to do so in an extended type environment that has a binding for `x`.  (You're probably already extending the type environment with a binding for `x` and using that extended type environment to infer the type of `e2`, but to support recursive functions, you'll need to also use the extended type environment to infer the type of `e1`, because `x` may occur in `e1`.)
+  For type inference, you'll need to do something similar.  In the `ELet x e1 e2` case of `infer`, when inferring the type of `e1`, you'll need to make sure to do so in an extended type environment that has a binding for `x`.  (If you did part 3(a), you're probably already extending the type environment with a binding for `x` and using that extended type environment to infer the type of `e2`, but to support recursive functions, you'll need to *also* use an extended type environment to infer the type of `e1`, because `x` may occur in `e1`!  So you'll actually )
+
+  In particular: we need to be able to deal with a recursive `let`-expression `let x = e1 in e2` where `x` occurs in the body of `e1`. So, just to infer `e1`'s type in the first place, you'll need to create a placeholder type variable and add it to the type environment for `x`, and infer `e1`'s type in that extended environment. But then, after inferring `e1`'s type, you'll need to take what you learned from inferring `e1`'s type and **apply** that knowledge *to the placeholder* -- by which we mean, literally use the `apply` function that you wrote earlier in the assignment.  Then you'll need to unify the inferred type of `e1` with the placeholder.
 </details>
 
 ##  Development and Debugging Tips

@@ -269,13 +269,13 @@ Recall from the description above that a *substitution* maps type variables to t
 Implement a function to look up what a type variable maps to in a substitution:
 
 ```haskell
-lookupTVar :: TVar -> Subst -> Type
+lookupTVar :: TId -> Subst -> Type
 ```
 and a function to remove the mapping for a given type variable from a substitution
 (recall that all type variables in a substitution are supposed to be unique):
 
 ```haskell
-removeTVar :: TVar -> Subst -> Subst
+removeTVar :: TId -> Subst -> Subst
 ```
 When you are done you should get the following behavior:
 
@@ -348,7 +348,7 @@ forall a . (a) -> Int
 Use `removeTVar` to deal with bound type variables in the implementation of `apply`.
 </details>
 
-Finally, use `apply` to implement the function `extendSubst :: Subst -> TVar -> Type -> Subst`,
+Finally, use `apply` to implement the function `extendSubst :: Subst -> TId -> Type -> Subst`,
 which extends a substitution with a new mapping from a type variable to a type.
 
 The behavior of `extendSubst` is rather subtle:
